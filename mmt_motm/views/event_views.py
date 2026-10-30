@@ -18,7 +18,9 @@ class EventDetailView(DetailView):
         context["persons"] = deduplicate_people(
             event.persons.order_by("family_name", "given_name", "pk")
         )
-        context["extractions"] = event.relates_to_event.prefetch_related("concepts").all()
+        context["extractions"] = event.relates_to_event.prefetch_related(
+            "concepts"
+        ).all()
         context["dominant_icon"] = event.lifecycle_icon
         return context
 

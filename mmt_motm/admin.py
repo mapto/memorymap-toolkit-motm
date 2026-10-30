@@ -22,6 +22,7 @@ from .models import (
     Concept,
 )
 
+
 @admin.register(Person)
 class PersonAdmin(TranslatableAdmin):
     list_display = ("family_name", "given_name", "get_birth_date", "birth_place")
@@ -32,24 +33,30 @@ class PersonAdmin(TranslatableAdmin):
         if obj.lifespan:
             return obj.lifespan.start
         return None
+
     get_birth_date.short_description = "Birth date"
+
 
 @admin.register(Interview)
 class InterviewAdmin(TranslatableAdmin):
     list_display = ("archive_id", "interviewee", "interviewer", "date", "place")
-    search_fields = ("archive_id", "place",
+    search_fields = (
+        "archive_id",
+        "place",
         "interviewee__given_name",
         "interviewee__family_name",
         "interviewer__given_name",
-        "interviewer__family_name")
+        "interviewer__family_name",
+    )
     ordering = ("archive_id",)
+
 
 # FORM with lat/lon
 class LocationPointForm(forms.ModelForm):
     latitude = forms.FloatField(required=False)
     longitude = forms.FloatField(required=False)
     location = gis_forms.PointField(
-        widget=MapBoxGLWidget(attrs={'config': config}),
+        widget=MapBoxGLWidget(attrs={"config": config}),
         required=False,
     )
 
@@ -73,18 +80,19 @@ class LocationPointForm(forms.ModelForm):
             instance.save()
         return instance
 
+
 @admin.register(LocationPoint)
 class LocationPointAdmin(TranslatableAdmin):
     form = LocationPointForm
     list_display = ("current_name", "get_latitude", "get_longitude")
     search_fields = ("current_name",)
     ordering = ("current_name",)
-  
+
     fields = (
         "current_name",
-        "latitude",     
+        "latitude",
         "longitude",
-        "location",     
+        "location",
         "alternate_names",
         "postal_address",
         "description",
@@ -101,13 +109,16 @@ class LocationPointAdmin(TranslatableAdmin):
         if obj.location:
             return obj.location.y
         return None
+
     get_latitude.short_description = "Latitude"
 
     def get_longitude(self, obj):
         if obj.location:
             return obj.location.x
         return None
+
     get_longitude.short_description = "Longitude"
+
 
 @admin.register(Relationship)
 class RelationshipAdmin(admin.ModelAdmin):
@@ -123,16 +134,20 @@ class RelationshipAdmin(admin.ModelAdmin):
 
     def from_person(self, obj):
         return f"{obj.person_from.given_name} {obj.person_from.family_name}"
+
     from_person.short_description = "From"
 
     def to_person(self, obj):
         return f"{obj.person_to.given_name} {obj.person_to.family_name}"
+
     to_person.short_description = "To"
+
 
 @admin.register(LocationRegion)
 class LocationRegionAdmin(TranslatableAdmin):
     list_display = ("name", "part_of")
     search_fields = ("name",)
+
 
 admin.site._registry[LocationPoint].opts.verbose_name = "Location"
 admin.site._registry[LocationPoint].opts.verbose_name_plural = "Locations"
@@ -143,23 +158,34 @@ admin.site._registry[LocationRegion].opts.verbose_name_plural = "Regions"
 admin.site._registry[Person].opts.verbose_name = "Person"
 admin.site._registry[Person].opts.verbose_name_plural = "People"
 
+
 @admin.register(RelationshipType)
 class RelationshipTypeAdmin(TranslatableAdmin):
     list_display = ("name", "original_label")
 
+
 admin.site.register(URL)
 admin.site.register(Timespan)
+
 
 @admin.register(Event)
 class EventAdmin(TranslatableAdmin):
     list_display = ("__str__", "description", "lifecycle")
     list_filter = ("lifecycle",)
 
+
 @admin.register(Extraction)
 class ExtractionAdmin(TranslatableAdmin):
-    list_display = ("identifier", "people_mentioned", "priority", "interview", "language")
+    list_display = (
+        "identifier",
+        "people_mentioned",
+        "priority",
+        "interview",
+        "language",
+    )
     search_fields = ("identifier", "quote", "translations__notes")
     ordering = ("identifier",)
+
 
 @admin.register(Concept)
 class ConceptAdmin(TranslatableAdmin):

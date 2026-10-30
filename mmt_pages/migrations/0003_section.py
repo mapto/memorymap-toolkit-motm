@@ -5,20 +5,32 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_pages', '0002_page_is_front_page'),
+        ("mmt_pages", "0002_page_is_front_page"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Section',
+            name="Section",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('title', models.CharField(max_length=140)),
-                ('slug', models.SlugField()),
-                ('body', ckeditor_uploader.fields.RichTextUploadingField(blank=True, null=True)),
-                ('order', models.PositiveSmallIntegerField(default=0)),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("title", models.CharField(max_length=140)),
+                ("slug", models.SlugField()),
+                (
+                    "body",
+                    ckeditor_uploader.fields.RichTextUploadingField(
+                        blank=True, null=True
+                    ),
+                ),
+                ("order", models.PositiveSmallIntegerField(default=0)),
             ],
         ),
     ]

@@ -4,15 +4,14 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0006_remove_point_count'),
+        ("mmt_map", "0006_remove_point_count"),
     ]
 
     operations = [
         migrations.RenameField(
-            model_name='point',
-            old_name='category',
-            new_name='theme',
+            model_name="point",
+            old_name="category",
+            new_name="theme",
         ),
     ]

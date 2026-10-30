@@ -5,25 +5,24 @@ import uuid
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0034_auto_20230809_1625'),
+        ("mmt_map", "0034_auto_20230809_1625"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='line',
-            name='uuid',
+            model_name="line",
+            name="uuid",
             field=models.UUIDField(default=uuid.uuid4, editable=False),
         ),
         migrations.AlterField(
-            model_name='point',
-            name='uuid',
+            model_name="point",
+            name="uuid",
             field=models.UUIDField(default=uuid.uuid4, editable=False),
         ),
         migrations.AlterField(
-            model_name='polygon',
-            name='uuid',
+            model_name="polygon",
+            name="uuid",
             field=models.UUIDField(default=uuid.uuid4, editable=False),
         ),
     ]

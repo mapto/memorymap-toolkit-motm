@@ -4,15 +4,16 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_motm', '0001_initial'),
+        ("mmt_motm", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='person',
-            name='identifier',
-            field=models.CharField(blank=True, db_index=True, max_length=100, null=True, unique=True),
+            model_name="person",
+            name="identifier",
+            field=models.CharField(
+                blank=True, db_index=True, max_length=100, null=True, unique=True
+            ),
         ),
     ]

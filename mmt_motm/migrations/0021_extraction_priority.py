@@ -33,7 +33,6 @@ def restore_classification(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("mmt_motm", "0020_merge_duplicate_concepts"),
     ]

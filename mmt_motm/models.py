@@ -60,12 +60,13 @@ class URL(models.Model):
 
     def __str__(self):
         return self.url
-    
+
+
 # This class contains all regions
 class LocationRegion(TranslatableModel):
     name = models.CharField(max_length=100)
     translations = TranslatedFields(
-        description = models.TextField(blank=True),
+        description=models.TextField(blank=True),
     )
 
     polygon = models.MultiPolygonField(null=True, blank=True)
@@ -73,28 +74,24 @@ class LocationRegion(TranslatableModel):
     wikidata_id = models.CharField(max_length=30, blank=True, null=True)
     geonames_id = models.CharField(max_length=20, blank=True, null=True)
 
-    #To allow for a foreign key to another LocationRegion
-    #allowing structures such as State > Region > City etc.
+    # To allow for a foreign key to another LocationRegion
+    # allowing structures such as State > Region > City etc.
     part_of = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="subregions"
+        related_name="subregions",
     )
 
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="regions"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="regions")
 
     def __str__(self):
         return self.name
-    
+
+
 # This class contains all Points part of Region
 class LocationPoint(TranslatableModel):
-    
     current_name = models.CharField(max_length=100)
 
     # Alternative or historical names
@@ -103,7 +100,7 @@ class LocationPoint(TranslatableModel):
     postal_address = models.CharField(max_length=200, blank=True)
 
     translations = TranslatedFields(
-        description = models.TextField(blank=True),
+        description=models.TextField(blank=True),
     )
 
     # Geographic coordinates (latitude/longitude point)
@@ -119,15 +116,11 @@ class LocationPoint(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="points"
+        related_name="points",
     )
 
     # Related URLs (references, sources, etc.)
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="points"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="points")
 
     # Corresponding concept (e.g. from GO taxonomy)
     concept = models.OneToOneField(
@@ -135,22 +128,43 @@ class LocationPoint(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="location_point"
+        related_name="location_point",
     )
 
     def __str__(self):
         return self.current_name
-    
+
+
 # This class contains all the various Events from a person life that are registered
 class Event(TranslatableModel):
     # Single source of truth for lifecycle stages.
     # Keep project_static/js/mmtCategoryColors.js in sync when changing colors.
     LIFECYCLE_CONFIG = {
-        "alte_heimat":   {"label": _("Alte Heimat"),    "icon": "fa-baby-carriage",  "color": "#3498db"},  # or fa-monument
-        "auswanderung":  {"label": _("Auswanderung"),   "icon": "fa-person-walking", "color": "#e74c3c"},  # or fa-ship
-        "neue_heimat":   {"label": _("Neue Heimat"),    "icon": "fa-house-flag",     "color": "#2ecc71"}, 
-        "reise_zurueck": {"label": _("Reise zurück"),   "icon": "fa-route",          "color": "#9b59b6"},
-        "altro":         {"label": _("Altro"),          "icon": "fa-flag",           "color": "#95a5a6"},  # fa-ellipsis-h
+        "alte_heimat": {
+            "label": _("Alte Heimat"),
+            "icon": "fa-baby-carriage",
+            "color": "#3498db",
+        },  # or fa-monument
+        "auswanderung": {
+            "label": _("Auswanderung"),
+            "icon": "fa-person-walking",
+            "color": "#e74c3c",
+        },  # or fa-ship
+        "neue_heimat": {
+            "label": _("Neue Heimat"),
+            "icon": "fa-house-flag",
+            "color": "#2ecc71",
+        },
+        "reise_zurueck": {
+            "label": _("Reise zurück"),
+            "icon": "fa-route",
+            "color": "#9b59b6",
+        },
+        "altro": {
+            "label": _("Altro"),
+            "icon": "fa-flag",
+            "color": "#95a5a6",
+        },  # fa-ellipsis-h
     }
 
     LIFECYCLE_CHOICES = [(k, v["label"]) for k, v in LIFECYCLE_CONFIG.items()]
@@ -173,11 +187,11 @@ class Event(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="events"
+        related_name="events",
     )
 
     translations = TranslatedFields(
-        description = models.TextField(blank=True),
+        description=models.TextField(blank=True),
     )
 
     lifecycle = models.CharField(
@@ -185,11 +199,7 @@ class Event(TranslatableModel):
     )
 
     # Source URLs or references
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="events"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="events")
 
     # Indicates whether the event is confirmed
     is_confirmed = models.BooleanField(default=False)
@@ -200,7 +210,7 @@ class Event(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="events_started"
+        related_name="events_started",
     )
 
     # Ending location of the event
@@ -209,31 +219,26 @@ class Event(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="events_ended"
+        related_name="events_ended",
     )
-
 
     # Persons related to the event
-    persons = models.ManyToManyField(
-        "Person",
-        blank=True,
-        related_name="events"
-    )
+    persons = models.ManyToManyField("Person", blank=True, related_name="events")
 
     # Concepts associated with the event
-    concepts = models.ManyToManyField(
-        "Concept",
-        blank=True,
-        related_name="events"
-    )
+    concepts = models.ManyToManyField("Concept", blank=True, related_name="events")
 
     @property
     def lifecycle_icon(self):
-        return self.LIFECYCLE_ICONS.get(self.lifecycle, self.LIFECYCLE_CONFIG[self.LIFECYCLE_DEFAULT]["icon"])
+        return self.LIFECYCLE_ICONS.get(
+            self.lifecycle, self.LIFECYCLE_CONFIG[self.LIFECYCLE_DEFAULT]["icon"]
+        )
 
     @property
     def lifecycle_color(self):
-        cfg = self.LIFECYCLE_CONFIG.get(self.lifecycle, self.LIFECYCLE_CONFIG[self.LIFECYCLE_DEFAULT])
+        cfg = self.LIFECYCLE_CONFIG.get(
+            self.lifecycle, self.LIFECYCLE_CONFIG[self.LIFECYCLE_DEFAULT]
+        )
         return cfg["color"]
 
     @property
@@ -244,12 +249,14 @@ class Event(TranslatableModel):
         if self.timespan:
             return f"Event {self.timespan}"
         return "Event"
-    
+
+
 # This class contains all the People linked to the Project
 class Person(TranslatableModel):
     # External archive identifiers
-    identifier = models.CharField(max_length=100, unique=True, null=True, blank=True,
-    db_index=True)
+    identifier = models.CharField(
+        max_length=100, unique=True, null=True, blank=True, db_index=True
+    )
 
     given_name = models.CharField(max_length=100)
     family_name = models.CharField(max_length=100)
@@ -262,7 +269,7 @@ class Person(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="persons"
+        related_name="persons",
     )
 
     gender = models.CharField(max_length=50, blank=True)
@@ -274,7 +281,7 @@ class Person(TranslatableModel):
 
     # Description or biography
     translations = TranslatedFields(
-        description = models.TextField(blank=True),
+        description=models.TextField(blank=True),
     )
 
     # Place of birth
@@ -283,7 +290,7 @@ class Person(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="people_born_here"
+        related_name="people_born_here",
     )
 
     # Place of death
@@ -292,15 +299,11 @@ class Person(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="people_died_here"
+        related_name="people_died_here",
     )
 
     # Related URLs (sources, references)
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="persons"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="persons")
 
     def __str__(self):
         return f"{self.given_name} {self.family_name}"
@@ -321,23 +324,22 @@ class Person(TranslatableModel):
     def localized_occupation_at_source(self):
         return localized_person_field(self, "occupation_at_source")
 
+
 # This class contains all RelationshipType
 class RelationshipType(TranslatableModel):
     translations = TranslatedFields(
-        name = models.CharField(max_length=50),
+        name=models.CharField(max_length=50),
     )
     original_label = models.CharField(max_length=100, blank=True)
 
     def __str__(self):
         return self.name
-        
+
+
 # This class contains all Relationship among People
 class Relationship(models.Model):
-    
     relationship_type = models.ForeignKey(
-        "RelationshipType",
-        on_delete=models.CASCADE,
-        related_name="relationships"
+        "RelationshipType", on_delete=models.CASCADE, related_name="relationships"
     )
 
     # Timespan of the relationship (if applicable)
@@ -346,30 +348,22 @@ class Relationship(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="relationships"
+        related_name="relationships",
     )
 
     description = models.TextField(blank=True)
 
     # Related URLs (sources, references)
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="relationships"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="relationships")
 
     # Person who initiates or is the source of the relationship
     person_from = models.ForeignKey(
-        "Person",
-        on_delete=models.CASCADE,
-        related_name="relationships_from"
+        "Person", on_delete=models.CASCADE, related_name="relationships_from"
     )
 
     # Person who is the target of the relationship
     person_to = models.ForeignKey(
-        "Person",
-        on_delete=models.CASCADE,
-        related_name="relationships_to"
+        "Person", on_delete=models.CASCADE, related_name="relationships_to"
     )
 
     def __str__(self):
@@ -390,15 +384,11 @@ class Interview(TranslatableModel):
     place = models.CharField(max_length=200, blank=True)
 
     translations = TranslatedFields(
-        description = models.TextField(blank=True),
+        description=models.TextField(blank=True),
     )
 
     # Related URLs (sources, references)
-    urls = models.ManyToManyField(
-        "URL",
-        blank=True,
-        related_name="interviews"
-    )
+    urls = models.ManyToManyField("URL", blank=True, related_name="interviews")
 
     # The person conducting the interview
     interviewer = models.ForeignKey(
@@ -406,7 +396,7 @@ class Interview(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="interviews_conducted"
+        related_name="interviews_conducted",
     )
 
     # The person being interviewed
@@ -415,18 +405,18 @@ class Interview(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="interviews_received"
+        related_name="interviews_received",
     )
 
     def __str__(self):
         return self.archive_id
-    
-class Extraction(TranslatableModel):
 
-    
+
+class Extraction(TranslatableModel):
     # beleg_id - External archive identifiers
-    identifier = models.CharField(max_length=100, unique=True, null=True, blank=True,
-    db_index=True)
+    identifier = models.CharField(
+        max_length=100, unique=True, null=True, blank=True, db_index=True
+    )
 
     # betrifft_personen
     people_mentioned = models.ForeignKey(
@@ -434,18 +424,15 @@ class Extraction(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="relates_to_person"
+        related_name="relates_to_person",
     )
 
     # timecode
     timecode = models.CharField(max_length=200, blank=True)
 
-
     # themen
     concepts = models.ManyToManyField(
-        "Concept",
-        blank=True,
-        related_name="relates_to_concept"
+        "Concept", blank=True, related_name="relates_to_concept"
     )
 
     # zitat
@@ -470,13 +457,13 @@ class Extraction(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="relates_to_event"
+        related_name="relates_to_event",
     )
     event_confidence = models.CharField(max_length=200, blank=True)
 
     # notizien
     translations = TranslatedFields(
-        notes = models.TextField(blank=True),
+        notes=models.TextField(blank=True),
     )
 
     # ISO 639-1 language code detected from quote text
@@ -487,7 +474,7 @@ class Extraction(TranslatableModel):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="extracted_from"
+        related_name="extracted_from",
     )
 
     def __str__(self):
@@ -498,14 +485,18 @@ class Extraction(TranslatableModel):
         """Return a human-readable language name for the ISO code."""
         return language_name(self.language)
 
+
 class Concept(TranslatableModel):
     translations = TranslatedFields(
-        label = models.CharField(max_length=200, blank=True),
+        label=models.CharField(max_length=200, blank=True),
     )
     icon = models.CharField(max_length=50, blank=True, default="")
     parent = models.ForeignKey(
-        'self', null=True, blank=True,
-        on_delete=models.SET_NULL, related_name='children'
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="children",
     )
 
     def __str__(self):

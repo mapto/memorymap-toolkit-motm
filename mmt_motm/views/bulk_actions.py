@@ -10,6 +10,7 @@ class BulkMixin:
     Subclasses must define ``bulk_lookup_field`` — the model field used to
     match existing records during upsert (e.g. ``"label"`` for Concept).
     """
+
     bulk_lookup_field: str = ""
 
     @action(detail=False, methods=["post"], url_path="bulk_upsert")
@@ -53,8 +54,13 @@ class BulkMixin:
                 except Exception as exc:
                     errors.append({"index": idx, "error": str(exc)})
         return Response(
-            {"created": len(created), "updated": len(updated), "errors": errors,
-             "created_items": created, "updated_items": updated},
+            {
+                "created": len(created),
+                "updated": len(updated),
+                "errors": errors,
+                "created_items": created,
+                "updated_items": updated,
+            },
             status=status.HTTP_200_OK,
         )
 

@@ -69,9 +69,7 @@ class PersonViewSet(BulkMixin, viewsets.ModelViewSet):
                 {"detail": str(exc)},
                 status=status.HTTP_409_CONFLICT,
             )
-        return Response(
-            {"canonical_id": canonical.pk, "merged_ids": merged_ids}
-        )
+        return Response({"canonical_id": canonical.pk, "merged_ids": merged_ids})
 
 
 class LocationPointViewSet(BulkMixin, viewsets.ModelViewSet):

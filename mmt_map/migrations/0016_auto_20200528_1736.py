@@ -4,25 +4,21 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0015_auto_20200528_1716'),
+        ("mmt_map", "0015_auto_20200528_1716"),
     ]
 
     operations = [
         migrations.AlterModelManagers(
-            name='line',
-            managers=[
-            ],
+            name="line",
+            managers=[],
         ),
         migrations.AlterModelManagers(
-            name='point',
-            managers=[
-            ],
+            name="point",
+            managers=[],
         ),
         migrations.AlterModelManagers(
-            name='polygon',
-            managers=[
-            ],
+            name="polygon",
+            managers=[],
         ),
     ]

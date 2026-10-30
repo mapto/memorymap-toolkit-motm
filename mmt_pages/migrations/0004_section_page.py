@@ -5,15 +5,19 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_pages', '0003_section'),
+        ("mmt_pages", "0003_section"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='section',
-            name='page',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.CASCADE, related_name='Sections', to='mmt_pages.page'),
+            model_name="section",
+            name="page",
+            field=models.ForeignKey(
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="Sections",
+                to="mmt_pages.page",
+            ),
         ),
     ]

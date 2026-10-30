@@ -5,15 +5,16 @@ import django_extensions.db.fields
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_pages', '0007_page_is_instructions'),
+        ("mmt_pages", "0007_page_is_instructions"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='page',
-            name='slug',
-            field=django_extensions.db.fields.AutoSlugField(blank=True, editable=False, populate_from='title'),
+            model_name="page",
+            name="slug",
+            field=django_extensions.db.fields.AutoSlugField(
+                blank=True, editable=False, populate_from="title"
+            ),
         ),
     ]

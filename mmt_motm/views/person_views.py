@@ -71,24 +71,25 @@ class PersonDetailView(DetailView):
             context["quotes_are_authored"] = True
         else:
             context["quotes"] = list(
-                person.relates_to_person.exclude(quote="")
-                .order_by(priority_order, "pk")[:3]
+                person.relates_to_person.exclude(quote="").order_by(
+                    priority_order, "pk"
+                )[:3]
             )
             context["quotes_are_authored"] = False
 
-        context["concepts"] = Concept.objects.filter(
-            relates_to_concept__people_mentioned=person
-        ).annotate(
-            mention_count=Count(
-                "relates_to_concept",
-                filter=Q(relates_to_concept__people_mentioned=person),
+        context["concepts"] = (
+            Concept.objects.filter(relates_to_concept__people_mentioned=person)
+            .annotate(
+                mention_count=Count(
+                    "relates_to_concept",
+                    filter=Q(relates_to_concept__people_mentioned=person),
+                )
             )
-        ).order_by("-mention_count")[:20]
-        context["events"] = (
-            person.events.select_related(
-                "timespan", "start_location", "end_location"
-            ).order_by("timespan__start")
+            .order_by("-mention_count")[:20]
         )
+        context["events"] = person.events.select_related(
+            "timespan", "start_location", "end_location"
+        ).order_by("timespan__start")
         lang_counts = (
             Extraction.objects.filter(people_mentioned=person)
             .exclude(language="")

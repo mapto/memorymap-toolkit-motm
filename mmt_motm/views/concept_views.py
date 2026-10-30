@@ -48,18 +48,22 @@ class ConceptDetailView(DetailView):
         concept = self.object
         quotes = concept.relates_to_concept.exclude(quote="")
         context["quotes"] = quotes.prefetch_related("concepts")
-        context["persons"] = deduplicate_people(Person.objects.filter(
-            relates_to_person__concepts=concept
-        ).distinct().order_by("family_name", "given_name", "pk"))
+        context["persons"] = deduplicate_people(
+            Person.objects.filter(relates_to_person__concepts=concept)
+            .distinct()
+            .order_by("family_name", "given_name", "pk")
+        )
         # Build ancestor breadcrumb (excluding self)
         breadcrumb_items = []
         node = concept.parent
         while node:
-            breadcrumb_items.append({
-                "label": node.label,
-                "url": reverse("concept_detail", args=[node.pk]),
-                "icon": node.icon or None,
-            })
+            breadcrumb_items.append(
+                {
+                    "label": node.label,
+                    "url": reverse("concept_detail", args=[node.pk]),
+                    "icon": node.icon or None,
+                }
+            )
             node = node.parent
         breadcrumb_items.reverse()
         context["breadcrumb_items"] = breadcrumb_items

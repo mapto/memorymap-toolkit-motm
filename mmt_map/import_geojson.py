@@ -7,7 +7,17 @@ from django.core import files
 from io import BytesIO
 
 
-def import_geojson(url, feature_title, doc_title, fallback, theme, props_to_tags=None, doc_fields=[], url_field=None, popup_image_field=None):
+def import_geojson(
+    url,
+    feature_title,
+    doc_title,
+    fallback,
+    theme,
+    props_to_tags=None,
+    doc_fields=[],
+    url_field=None,
+    popup_image_field=None,
+):
     """
     Import geojson feature collection from an external URL. Saves the properties of feature
     to the 'body' field of the associated document.
@@ -28,73 +38,100 @@ def import_geojson(url, feature_title, doc_title, fallback, theme, props_to_tags
     response = requests.get(url)
     data = response.json()
 
-    if data['type'] != 'FeatureCollection':
-        return 'Data is not a FeatureCollection' 
-    
+    if data["type"] != "FeatureCollection":
+        return "Data is not a FeatureCollection"
+
     # Create the TagLists, if necessary
     if props_to_tags:
         for key in props_to_tags.keys():
             TagList.objects.get_or_create(name=key, published=True)
 
-    for f in data['features']:
-
+    for f in data["features"]:
         try:
-            geom = GEOSGeometry(str(f['geometry']))
+            geom = GEOSGeometry(str(f["geometry"]))
         except Exception as err:
             print(err)
             continue
 
         # If there aren't any coordinates, don't add the record...
         if len(geom.coords) == 0:
-            print('No geometry')
+            print("No geometry")
             continue
 
         if len(doc_fields) == 0:
-            body = ''.join(['<p><strong>{k}</strong>: {v}</p>'.format(k=key, v=str(value)) for key, value in f['properties'].items() if value])
-        
+            body = "".join(
+                [
+                    "<p><strong>{k}</strong>: {v}</p>".format(k=key, v=str(value))
+                    for key, value in f["properties"].items()
+                    if value
+                ]
+            )
+
         else:
             if url_field:
-                f['properties'][url_field] = urlize(f['properties'][url_field])
-            body = ''.join(['<p><strong>{k}</strong>: {v}</p>'.format(k=key, v=str(value)) for key, value in f['properties'].items() if value and key in doc_fields])
+                f["properties"][url_field] = urlize(f["properties"][url_field])
+            body = "".join(
+                [
+                    "<p><strong>{k}</strong>: {v}</p>".format(k=key, v=str(value))
+                    for key, value in f["properties"].items()
+                    if value and key in doc_fields
+                ]
+            )
 
         try:
-            name = f['properties'][feature_title][0:127] # trim to fit in
+            name = f["properties"][feature_title][0:127]  # trim to fit in
         except Exception:
             name = None
-        
+
         if not name:
             name = fallback
-        
-        t = Theme.objects.get_or_create(name=f['properties'][theme].strip())
-        
+
+        t = Theme.objects.get_or_create(name=f["properties"][theme].strip())
+
         feature = None
 
-        if f['geometry']['type'] in ['Polygon', 'MultiPolygon']:
-            feature = Polygon.objects.create(name=name, theme=t[0], published=True, geom=geom)
+        if f["geometry"]["type"] in ["Polygon", "MultiPolygon"]:
+            feature = Polygon.objects.create(
+                name=name, theme=t[0], published=True, geom=geom
+            )
             feature.save()
-            Document.objects.create(title=doc_title, polygon=feature, body=body, published=True).save()
+            Document.objects.create(
+                title=doc_title, polygon=feature, body=body, published=True
+            ).save()
 
-        elif f['geometry']['type'] in ['Point']:
-            feature = Point.objects.create(name=name, theme=t[0], published=True, geom=geom)
+        elif f["geometry"]["type"] in ["Point"]:
+            feature = Point.objects.create(
+                name=name, theme=t[0], published=True, geom=geom
+            )
             feature.save()
-            Document.objects.create(title=doc_title, point=feature, body=body, published=True).save()
+            Document.objects.create(
+                title=doc_title, point=feature, body=body, published=True
+            ).save()
 
-        elif f['geometry']['type'] in ['LineString', 'MultiLineString']:
-            feature = Line.objects.create(name=name, theme=t[0], published=True, geom=geom)
+        elif f["geometry"]["type"] in ["LineString", "MultiLineString"]:
+            feature = Line.objects.create(
+                name=name, theme=t[0], published=True, geom=geom
+            )
             feature.save()
-            Document.objects.create(title=doc_title, line=feature, body=body, published=True).save()
+            Document.objects.create(
+                title=doc_title, line=feature, body=body, published=True
+            ).save()
 
-        elif f['geometry']['type'] in ['MultiPoint']:
-            feature = MultiPoint.objects.create(name=name, theme=t[0], published=True, geom=geom)
+        elif f["geometry"]["type"] in ["MultiPoint"]:
+            feature = MultiPoint.objects.create(
+                name=name, theme=t[0], published=True, geom=geom
+            )
             feature.save()
-            Document.objects.create(title=doc_title, multipoint=feature, body=body, published=True).save()
+            Document.objects.create(
+                title=doc_title, multipoint=feature, body=body, published=True
+            ).save()
 
         # If there's an image file url, process it...
 
         if popup_image_field:
-            url = f['properties'][popup_image_field]
+            url = f["properties"][popup_image_field]
             file_name = url.split("/")[-1]
-            r = requests.get(f['properties'][popup_image_field])
+            r = requests.get(f["properties"][popup_image_field])
             if r.status_code == 200:
                 fp = BytesIO()
                 fp.write(r.content)
@@ -108,13 +145,13 @@ def import_geojson(url, feature_title, doc_title, fallback, theme, props_to_tags
 
         if not props_to_tags:
             continue
-        
+
         # Add the tags to the feature
         props = list(props_to_tags.values())
-        tags = [value.strip() for key, value in f['properties'].items() if key in props]
+        tags = [value.strip() for key, value in f["properties"].items() if key in props]
 
         for t in tags:
-            if t: # In case of null value
+            if t:  # In case of null value
                 feature.tags.add(t[0:99])
 
         feature.save()
@@ -123,7 +160,7 @@ def import_geojson(url, feature_title, doc_title, fallback, theme, props_to_tags
         # First, group them
         grouped_tags = {}
 
-        for prop_name, value in f['properties'].items():
+        for prop_name, value in f["properties"].items():
             group = [g for g, v in props_to_tags.items() if v == prop_name]
             if len(group):
                 try:
@@ -142,5 +179,4 @@ def import_geojson(url, feature_title, doc_title, fallback, theme, props_to_tags
                     tl.tags.add(ft)
                     tl.save()
 
-    return 'Geometry Loaded'
-
+    return "Geometry Loaded"

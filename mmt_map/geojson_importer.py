@@ -4,56 +4,61 @@ from .models import Point, Polygon, Line, Theme
 
 import json
 
-class GeoJsonImporter():
-	def __init__(self, file, theme=None, name_field=None, published=True):
-		"""
-		Utility class for importing GeoJson FeatureCollections		
 
-		param str file - path to geojson file object
-		param str theme = optional parameter to add all imported features to a theme
-		param str name_field = optional parameter to populate the 'name' of each feature from the geojson feature properties. If no value is given features will be given a numeric value as a name.
-		param bool published = by default, all imported features will be published on the map. Set this to 'False' to override this behaviour.
-		"""
+class GeoJsonImporter:
+    def __init__(self, file, theme=None, name_field=None, published=True):
+        """
+        Utility class for importing GeoJson FeatureCollections
 
-		with open(file) as f:
-			self.geojson = json.load(f)
+        param str file - path to geojson file object
+        param str theme = optional parameter to add all imported features to a theme
+        param str name_field = optional parameter to populate the 'name' of each feature from the geojson feature properties. If no value is given features will be given a numeric value as a name.
+        param bool published = by default, all imported features will be published on the map. Set this to 'False' to override this behaviour.
+        """
 
-		if theme is not None:
-			t = Theme.objects.get_or_create(name=theme)
-			self.theme = t
-		else:
-			self.theme = None
+        with open(file) as f:
+            self.geojson = json.load(f)
 
-		if name_field is not None:
-			self.name_field = name_field
-		else:
-			self.name_field = None
+        if theme is not None:
+            t = Theme.objects.get_or_create(name=theme)
+            self.theme = t
+        else:
+            self.theme = None
 
-		self.published = published
+        if name_field is not None:
+            self.name_field = name_field
+        else:
+            self.name_field = None
 
-	def save_feature_collection(self):
-		count = 0
-		for f in self.geojson['features']:
-			feature = None
+        self.published = published
 
-			if self.name_field is not None:
-				name = f['properties'][self.name_field]
-			else:
-				name = str(count)
+    def save_feature_collection(self):
+        count = 0
+        for f in self.geojson["features"]:
+            feature = None
 
-			geom = GEOSGeometry(json.dumps(f['geometry']))
+            if self.name_field is not None:
+                name = f["properties"][self.name_field]
+            else:
+                name = str(count)
 
-			if f['geometry']['type'] == 'Point':
-				feature = Point.objects.get_or_create(name=name, geom=geom, published=self.published)
-			elif f['geometry']['type'] == 'Polygon':
-				feature = Polygon.objects.get_or_create(name=name, geom=geom, published=self.published)
-			elif f['geometry']['type'] == 'LineString':
-				feature = Line.objects.get_or_create(name=name, geom=geom, published=self.published)
-			
-			if self.theme is not None:
-				feature[0].theme = self.theme[0]
-				feature[0].save()
+            geom = GEOSGeometry(json.dumps(f["geometry"]))
 
-			count += 1
+            if f["geometry"]["type"] == "Point":
+                feature = Point.objects.get_or_create(
+                    name=name, geom=geom, published=self.published
+                )
+            elif f["geometry"]["type"] == "Polygon":
+                feature = Polygon.objects.get_or_create(
+                    name=name, geom=geom, published=self.published
+                )
+            elif f["geometry"]["type"] == "LineString":
+                feature = Line.objects.get_or_create(
+                    name=name, geom=geom, published=self.published
+                )
 
+            if self.theme is not None:
+                feature[0].theme = self.theme[0]
+                feature[0].save()
 
+            count += 1

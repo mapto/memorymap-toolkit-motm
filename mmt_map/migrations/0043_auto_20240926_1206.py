@@ -5,29 +5,43 @@ import django_extensions.db.fields
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0042_maplayer_order'),
+        ("mmt_map", "0042_maplayer_order"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='maplayer',
-            options={'ordering': ['order']},
+            name="maplayer",
+            options={"ordering": ["order"]},
         ),
         migrations.AlterField(
-            model_name='audiofile',
-            name='slug',
-            field=django_extensions.db.fields.AutoSlugField(allow_duplicates=True, blank=True, editable=False, populate_from=['title', 'id']),
+            model_name="audiofile",
+            name="slug",
+            field=django_extensions.db.fields.AutoSlugField(
+                allow_duplicates=True,
+                blank=True,
+                editable=False,
+                populate_from=["title", "id"],
+            ),
         ),
         migrations.AlterField(
-            model_name='document',
-            name='slug',
-            field=django_extensions.db.fields.AutoSlugField(allow_duplicates=True, blank=True, editable=False, populate_from=['title', 'id']),
+            model_name="document",
+            name="slug",
+            field=django_extensions.db.fields.AutoSlugField(
+                allow_duplicates=True,
+                blank=True,
+                editable=False,
+                populate_from=["title", "id"],
+            ),
         ),
         migrations.AlterField(
-            model_name='image',
-            name='slug',
-            field=django_extensions.db.fields.AutoSlugField(allow_duplicates=True, blank=True, editable=False, populate_from=['title', 'id']),
+            model_name="image",
+            name="slug",
+            field=django_extensions.db.fields.AutoSlugField(
+                allow_duplicates=True,
+                blank=True,
+                editable=False,
+                populate_from=["title", "id"],
+            ),
         ),
     ]

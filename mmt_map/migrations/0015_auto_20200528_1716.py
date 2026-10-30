@@ -5,28 +5,27 @@ import django.db.models.manager
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0014_auto_20200528_0813'),
+        ("mmt_map", "0014_auto_20200528_0813"),
     ]
 
     operations = [
         migrations.AlterModelManagers(
-            name='line',
+            name="line",
             managers=[
-                ('vector_tiles', django.db.models.manager.Manager()),
+                ("vector_tiles", django.db.models.manager.Manager()),
             ],
         ),
         migrations.AlterModelManagers(
-            name='point',
+            name="point",
             managers=[
-                ('vector_tiles', django.db.models.manager.Manager()),
+                ("vector_tiles", django.db.models.manager.Manager()),
             ],
         ),
         migrations.AlterModelManagers(
-            name='polygon',
+            name="polygon",
             managers=[
-                ('vector_tiles', django.db.models.manager.Manager()),
+                ("vector_tiles", django.db.models.manager.Manager()),
             ],
         ),
     ]

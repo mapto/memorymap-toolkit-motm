@@ -3,13 +3,10 @@
 from django.db import migrations
 from django.contrib.postgres.operations import TrigramExtension, UnaccentExtension
 
+
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0037_auto_20240323_0922'),
+        ("mmt_map", "0037_auto_20240323_0922"),
     ]
 
-    operations = [
-        TrigramExtension(),
-        UnaccentExtension()
-    ]
+    operations = [TrigramExtension(), UnaccentExtension()]

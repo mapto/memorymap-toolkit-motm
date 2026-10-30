@@ -11,7 +11,7 @@ import parler.models
 from memorymap_toolkit.migration_utils import AlterModelBases
 
 
-DEFAULT_LANGUAGE = 'en'
+DEFAULT_LANGUAGE = "en"
 
 # (translation model name, old db table, [field names to copy])
 # NOTE: by the time this data copy runs, the old fields have already been
@@ -21,23 +21,23 @@ DEFAULT_LANGUAGE = 'en'
 # this migration). So the old values must be read with raw SQL rather than
 # through the ORM.
 TRANSLATED_MODELS = [
-    ('SectionTranslation', 'mmt_pages_section', ['title', 'body']),
-    ('PageTranslation', 'mmt_pages_page', ['title', 'body']),
+    ("SectionTranslation", "mmt_pages_section", ["title", "body"]),
+    ("PageTranslation", "mmt_pages_page", ["title", "body"]),
 ]
 
 
 def copy_content_to_translations(apps, schema_editor):
     with schema_editor.connection.cursor() as cursor:
         for translation_model_name, table_name, fields in TRANSLATED_MODELS:
-            TranslationModel = apps.get_model('mmt_pages', translation_model_name)
-            columns = ', '.join(['id'] + fields)
-            cursor.execute(f'SELECT {columns} FROM {table_name}')
+            TranslationModel = apps.get_model("mmt_pages", translation_model_name)
+            columns = ", ".join(["id"] + fields)
+            cursor.execute(f"SELECT {columns} FROM {table_name}")
             rows = cursor.fetchall()
             translations = [
                 TranslationModel(
                     master_id=row[0],
                     language_code=DEFAULT_LANGUAGE,
-                    **dict(zip(fields, row[1:]))
+                    **dict(zip(fields, row[1:])),
                 )
                 for row in rows
             ]
@@ -49,10 +49,10 @@ def noop(apps, schema_editor):
 
 
 OLD_FIELD_REMOVALS = [
-    migrations.RemoveField(model_name='page', name='body'),
-    migrations.RemoveField(model_name='page', name='title'),
-    migrations.RemoveField(model_name='section', name='body'),
-    migrations.RemoveField(model_name='section', name='title'),
+    migrations.RemoveField(model_name="page", name="body"),
+    migrations.RemoveField(model_name="page", name="title"),
+    migrations.RemoveField(model_name="section", name="body"),
+    migrations.RemoveField(model_name="section", name="title"),
 ]
 
 # The actual DB columns behind OLD_FIELD_REMOVALS, dropped via raw SQL once the
@@ -61,61 +61,114 @@ OLD_FIELD_REMOVALS = [
 # RemoveField.database_forwards() needs the field to still be present in the
 # state it's given in order to compute the column to drop.)
 DROP_OLD_COLUMNS_SQL = [
-    'ALTER TABLE mmt_pages_page DROP COLUMN body;',
-    'ALTER TABLE mmt_pages_page DROP COLUMN title;',
-    'ALTER TABLE mmt_pages_section DROP COLUMN body;',
-    'ALTER TABLE mmt_pages_section DROP COLUMN title;',
+    "ALTER TABLE mmt_pages_page DROP COLUMN body;",
+    "ALTER TABLE mmt_pages_page DROP COLUMN title;",
+    "ALTER TABLE mmt_pages_section DROP COLUMN body;",
+    "ALTER TABLE mmt_pages_section DROP COLUMN title;",
 ]
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_pages', '0009_alter_section_slug'),
+        ("mmt_pages", "0009_alter_section_slug"),
     ]
 
     operations = [
-        AlterModelBases(name='Section', bases=(parler.models.TranslatableModel,)),
-        AlterModelBases(name='Page', bases=(parler.models.TranslatableModel,)),
+        AlterModelBases(name="Section", bases=(parler.models.TranslatableModel,)),
+        AlterModelBases(name="Page", bases=(parler.models.TranslatableModel,)),
         migrations.SeparateDatabaseAndState(
             state_operations=OLD_FIELD_REMOVALS,
             database_operations=[],
         ),
         migrations.CreateModel(
-            name='SectionTranslation',
+            name="SectionTranslation",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('language_code', models.CharField(db_index=True, max_length=15, verbose_name='Language')),
-                ('title', models.CharField(max_length=140)),
-                ('body', ckeditor_uploader.fields.RichTextUploadingField(blank=True, null=True)),
-                ('master', parler.fields.TranslationsForeignKey(editable=False, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='translations', to='mmt_pages.section')),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "language_code",
+                    models.CharField(
+                        db_index=True, max_length=15, verbose_name="Language"
+                    ),
+                ),
+                ("title", models.CharField(max_length=140)),
+                (
+                    "body",
+                    ckeditor_uploader.fields.RichTextUploadingField(
+                        blank=True, null=True
+                    ),
+                ),
+                (
+                    "master",
+                    parler.fields.TranslationsForeignKey(
+                        editable=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="translations",
+                        to="mmt_pages.section",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'section Translation',
-                'db_table': 'mmt_pages_section_translation',
-                'db_tablespace': '',
-                'managed': True,
-                'default_permissions': (),
-                'unique_together': {('language_code', 'master')},
+                "verbose_name": "section Translation",
+                "db_table": "mmt_pages_section_translation",
+                "db_tablespace": "",
+                "managed": True,
+                "default_permissions": (),
+                "unique_together": {("language_code", "master")},
             },
             bases=(parler.models.TranslatedFieldsModelMixin, models.Model),
         ),
         migrations.CreateModel(
-            name='PageTranslation',
+            name="PageTranslation",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('language_code', models.CharField(db_index=True, max_length=15, verbose_name='Language')),
-                ('title', models.CharField(max_length=140)),
-                ('body', ckeditor_uploader.fields.RichTextUploadingField(blank=True, null=True)),
-                ('master', parler.fields.TranslationsForeignKey(editable=False, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='translations', to='mmt_pages.page')),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "language_code",
+                    models.CharField(
+                        db_index=True, max_length=15, verbose_name="Language"
+                    ),
+                ),
+                ("title", models.CharField(max_length=140)),
+                (
+                    "body",
+                    ckeditor_uploader.fields.RichTextUploadingField(
+                        blank=True, null=True
+                    ),
+                ),
+                (
+                    "master",
+                    parler.fields.TranslationsForeignKey(
+                        editable=False,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="translations",
+                        to="mmt_pages.page",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'page Translation',
-                'db_table': 'mmt_pages_page_translation',
-                'db_tablespace': '',
-                'managed': True,
-                'default_permissions': (),
-                'unique_together': {('language_code', 'master')},
+                "verbose_name": "page Translation",
+                "db_table": "mmt_pages_page_translation",
+                "db_tablespace": "",
+                "managed": True,
+                "default_permissions": (),
+                "unique_together": {("language_code", "master")},
             },
             bases=(parler.models.TranslatedFieldsModelMixin, models.Model),
         ),

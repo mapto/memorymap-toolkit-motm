@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_pages', '0006_page_banner_image'),
+        ("mmt_pages", "0006_page_banner_image"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='page',
-            name='is_instructions',
+            model_name="page",
+            name="is_instructions",
             field=models.BooleanField(default=False),
         ),
     ]

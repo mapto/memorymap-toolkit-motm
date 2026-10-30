@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0005_auto_20200526_1327'),
+        ("mmt_map", "0005_auto_20200526_1327"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='point',
-            name='count',
+            model_name="point",
+            name="count",
         ),
     ]

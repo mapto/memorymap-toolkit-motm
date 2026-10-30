@@ -22,10 +22,7 @@ def _build_concept_taxonomy_tree(language_code):
     taxonomy page. The Personae root retains its concept hierarchy and also
     projects the complete Person list for links to person detail pages.
     """
-    concepts = list(
-        Concept.objects.active_translations(language_code)
-        .order_by("id")
-    )
+    concepts = list(Concept.objects.active_translations(language_code).order_by("id"))
     concepts_by_parent = {}
     for concept in concepts:
         concepts_by_parent.setdefault(concept.parent_id, []).append(concept)
@@ -57,8 +54,9 @@ def _build_concept_taxonomy_tree(language_code):
     if personae_root is not None:
         personae_root.taxonomy_personae_root = True
         people = deduplicate_people(
-            Person.objects.select_related("lifespan", "birth_place", "death_place")
-            .order_by("family_name", "given_name", "pk")
+            Person.objects.select_related(
+                "lifespan", "birth_place", "death_place"
+            ).order_by("family_name", "given_name", "pk")
         )
         personae_concepts = []
         pending = [personae_root.pk]
@@ -103,15 +101,13 @@ def _build_concept_taxonomy_tree(language_code):
         if parent_id in go_ids:
             continue
         go_ids.add(parent_id)
-        pending.extend(
-            child.pk for child in concepts_by_parent.get(parent_id, [])
-        )
+        pending.extend(child.pk for child in concepts_by_parent.get(parent_id, []))
     go_nodes = [concept for concept in concepts if concept.pk in go_ids]
 
     points_by_concept = {}
-    for point in LocationPoint.objects.filter(
-        concept_id__in=go_ids
-    ).order_by("current_name"):
+    for point in LocationPoint.objects.filter(concept_id__in=go_ids).order_by(
+        "current_name"
+    ):
         points_by_concept.setdefault(point.concept_id, []).append(point)
 
     matchable_nodes = sorted(
@@ -165,8 +161,7 @@ def _location_taxonomy_synonym_data():
         for source, target in data.get("aliases", {}).items()
     }
     data["excluded_contains"] = [
-        _location_taxonomy_key(value)
-        for value in data.get("excluded_contains", [])
+        _location_taxonomy_key(value) for value in data.get("excluded_contains", [])
     ]
     return data
 
@@ -179,8 +174,7 @@ def _location_taxonomy_alias(value):
 def _location_taxonomy_match_excluded(value):
     key = _location_taxonomy_key(value)
     return any(
-        term in key
-        for term in _location_taxonomy_synonym_data()["excluded_contains"]
+        term in key for term in _location_taxonomy_synonym_data()["excluded_contains"]
     )
 
 

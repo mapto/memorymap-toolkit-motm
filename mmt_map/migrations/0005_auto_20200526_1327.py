@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('mmt_map', '0004_auto_20200526_1326'),
+        ("mmt_map", "0004_auto_20200526_1326"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='point',
-            name='name',
+            model_name="point",
+            name="name",
             field=models.CharField(max_length=140),
         ),
     ]

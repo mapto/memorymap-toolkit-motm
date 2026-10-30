@@ -20,8 +20,7 @@ class InterviewDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         interview = self.object
         lang_counts = (
-            interview.extracted_from
-            .exclude(language="")
+            interview.extracted_from.exclude(language="")
             .values("language")
             .annotate(count=Count("id"))
             .order_by("-count")
@@ -65,9 +64,8 @@ class SourceCategoryHeatmapView(ListView):
             return cid
 
         # Count extractions per (interview_id, root_concept_id)
-        extractions = (
-            Extraction.objects.filter(interview__isnull=False)
-            .values_list("interview_id", "concepts__id")
+        extractions = Extraction.objects.filter(interview__isnull=False).values_list(
+            "interview_id", "concepts__id"
         )
         counts = {}  # (interview_id, root_id) → count
         for interview_id, concept_id in extractions:

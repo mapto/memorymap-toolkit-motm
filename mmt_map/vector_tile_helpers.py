@@ -5,16 +5,16 @@ def tileIsValid(tile):
     """
     Check whether the requested tile is valid. Extra checks on the x/y/z/format variables have been added on top of those provided by Django's URL dispatcher because I'm paranoid about the raw SQL query needed to return a tile.
     """
-    if not ('x' in tile and 'y' in tile and 'zoom' in tile):
+    if not ("x" in tile and "y" in tile and "zoom" in tile):
         return False
-    if not (isinstance(tile['x'], int) and isinstance(tile['y'], int)):
+    if not (isinstance(tile["x"], int) and isinstance(tile["y"], int)):
         return False
-    if 'format' not in tile or tile['format'] not in ['pbf', 'mvt']:
+    if "format" not in tile or tile["format"] not in ["pbf", "mvt"]:
         return False
-    size = 2 ** tile['zoom']
-    if tile['x'] >= size or tile['y'] >= size:
+    size = 2 ** tile["zoom"]
+    if tile["x"] >= size or tile["y"] >= size:
         return False
-    if tile['x'] < 0 or tile['y'] < 0:
+    if tile["x"] < 0 or tile["y"] < 0:
         return False
     return True
 
@@ -26,15 +26,15 @@ def tileToEnvelope(tile):
     worldMercMin = -1 * worldMercMax
     worldMercSize = worldMercMax - worldMercMin
     # Width in tiles
-    worldTileSize = 2 ** tile['zoom']
+    worldTileSize = 2 ** tile["zoom"]
     # Tile width in EPSG:3857
     tileMercSize = worldMercSize / worldTileSize
     # Calculate geographic bounds from tile coordinates
     # XYZ tile coordinates are in "image space" so origin is
     # top-left, not bottom right
     env = dict()
-    env['xmin'] = worldMercMin + tileMercSize * tile['x']
-    env['xmax'] = worldMercMin + tileMercSize * (tile['x'] + 1)
-    env['ymin'] = worldMercMax - tileMercSize * (tile['y'] + 1)
-    env['ymax'] = worldMercMax - tileMercSize * (tile['y'])
+    env["xmin"] = worldMercMin + tileMercSize * tile["x"]
+    env["xmax"] = worldMercMin + tileMercSize * (tile["x"] + 1)
+    env["ymin"] = worldMercMax - tileMercSize * (tile["y"] + 1)
+    env["ymax"] = worldMercMax - tileMercSize * (tile["y"])
     return env

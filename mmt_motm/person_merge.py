@@ -51,9 +51,10 @@ def _merge_person_fields(canonical: Person, duplicate: Person) -> list[str]:
             updated_fields.append(field)
 
     for field in ("lifespan", "birth_place", "death_place"):
-        if getattr(canonical, f"{field}_id") is None and getattr(
-            duplicate, f"{field}_id"
-        ) is not None:
+        if (
+            getattr(canonical, f"{field}_id") is None
+            and getattr(duplicate, f"{field}_id") is not None
+        ):
             setattr(canonical, f"{field}_id", getattr(duplicate, f"{field}_id"))
             updated_fields.append(f"{field}_id")
 
@@ -90,13 +91,17 @@ def _merge_relationships(canonical: Person, duplicate: Person) -> None:
             relationship.delete()
             continue
 
-        match = Relationship.objects.filter(
-            relationship_type_id=relationship.relationship_type_id,
-            timespan_id=relationship.timespan_id,
-            person_from_id=person_from_id,
-            person_to_id=person_to_id,
-            description=relationship.description,
-        ).exclude(pk=relationship.pk).first()
+        match = (
+            Relationship.objects.filter(
+                relationship_type_id=relationship.relationship_type_id,
+                timespan_id=relationship.timespan_id,
+                person_from_id=person_from_id,
+                person_to_id=person_to_id,
+                description=relationship.description,
+            )
+            .exclude(pk=relationship.pk)
+            .first()
+        )
         if match:
             match.urls.add(*relationship.urls.all())
             relationship.delete()
@@ -119,9 +124,7 @@ def merge_person_records(canonical_id: int, duplicate_ids) -> tuple[Person, list
     with transaction.atomic():
         canonical = Person.objects.select_for_update().get(pk=canonical_id)
         duplicates = list(
-            Person.objects.select_for_update()
-            .filter(pk__in=ids)
-            .order_by("pk")
+            Person.objects.select_for_update().filter(pk__in=ids).order_by("pk")
         )
         found_ids = {person.pk for person in duplicates}
         missing_ids = set(ids) - found_ids

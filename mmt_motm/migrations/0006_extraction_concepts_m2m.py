@@ -11,7 +11,6 @@ def copy_fk_to_m2m(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("mmt_motm", "0005_concept_extraction"),
     ]

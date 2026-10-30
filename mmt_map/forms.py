@@ -7,58 +7,128 @@ from constance import config
 
 
 class PointForm(TranslatableModelForm):
-	class Meta:
-		model = Point
-		
-		fields = ['name', 'geom', 'description', 'theme', 'popup_image', 'popup_audio_file', 'popup_audio_title', 'popup_audio_slug', 'banner_image', 'banner_image_copyright', 'weight', 'tags', 'published',]
+    class Meta:
+        model = Point
 
-		help_texts = {
-			'popup_audio_title': _('If you have added an audio file to the popup, make sure you give it a title as well'),
-			'description': _('A short description of the location.')
-		}
+        fields = [
+            "name",
+            "geom",
+            "description",
+            "theme",
+            "popup_image",
+            "popup_audio_file",
+            "popup_audio_title",
+            "popup_audio_slug",
+            "banner_image",
+            "banner_image_copyright",
+            "weight",
+            "tags",
+            "published",
+        ]
 
-	geom = forms.PointField(widget=MapBoxGLWidget(attrs={'config': config}), label=_('Point'))
+        help_texts = {
+            "popup_audio_title": _(
+                "If you have added an audio file to the popup, make sure you give it a title as well"
+            ),
+            "description": _("A short description of the location."),
+        }
+
+    geom = forms.PointField(
+        widget=MapBoxGLWidget(attrs={"config": config}), label=_("Point")
+    )
 
 
 class MultiPointForm(TranslatableModelForm):
-	class Meta:
-		model = MultiPoint
-		
-		fields = ['name', 'geom', 'description', 'theme', 'popup_image', 'popup_audio_file', 'popup_audio_title', 'popup_audio_slug', 'banner_image', 'banner_image_copyright', 'weight', 'tags', 'published',]
+    class Meta:
+        model = MultiPoint
 
-		help_texts = {
-			'popup_audio_title': _('If you have added an audio file to the popup, make sure you give it a title as well'),
-			'description': _('A short description of the location.')
-		}
+        fields = [
+            "name",
+            "geom",
+            "description",
+            "theme",
+            "popup_image",
+            "popup_audio_file",
+            "popup_audio_title",
+            "popup_audio_slug",
+            "banner_image",
+            "banner_image_copyright",
+            "weight",
+            "tags",
+            "published",
+        ]
 
-	geom = forms.MultiPointField(widget=MapBoxGLWidget(attrs={'config': config}), label=_('Points'))
+        help_texts = {
+            "popup_audio_title": _(
+                "If you have added an audio file to the popup, make sure you give it a title as well"
+            ),
+            "description": _("A short description of the location."),
+        }
 
-
+    geom = forms.MultiPointField(
+        widget=MapBoxGLWidget(attrs={"config": config}), label=_("Points")
+    )
 
 
 class PolygonForm(TranslatableModelForm):
-	class Meta:
-		model = Polygon
-		
-		fields = ['name', 'geom', 'description', 'theme', 'popup_image', 'popup_audio_file', 'popup_audio_title', 'popup_audio_slug', 'banner_image', 'banner_image_copyright', 'weight', 'tags', 'published',]
+    class Meta:
+        model = Polygon
 
-		help_texts = {
-			'popup_audio_title': _('If you have added an audio file to the popup, make sure you give it a title as well'),
-			'description': _('A short description of the location.')
-		}
+        fields = [
+            "name",
+            "geom",
+            "description",
+            "theme",
+            "popup_image",
+            "popup_audio_file",
+            "popup_audio_title",
+            "popup_audio_slug",
+            "banner_image",
+            "banner_image_copyright",
+            "weight",
+            "tags",
+            "published",
+        ]
 
-	geom = forms.MultiPolygonField(widget=MapBoxGLWidget(attrs={'config': config}), label=_('Polygon'))
+        help_texts = {
+            "popup_audio_title": _(
+                "If you have added an audio file to the popup, make sure you give it a title as well"
+            ),
+            "description": _("A short description of the location."),
+        }
+
+    geom = forms.MultiPolygonField(
+        widget=MapBoxGLWidget(attrs={"config": config}), label=_("Polygon")
+    )
 
 
 class LineForm(TranslatableModelForm):
-	class Meta:
-		model = Line
+    class Meta:
+        model = Line
 
-		fields = ['name', 'geom', 'description', 'theme', 'popup_image', 'popup_audio_file', 'popup_audio_title', 'popup_audio_slug', 'banner_image', 'banner_image_copyright', 'weight', 'tags', 'published',]
+        fields = [
+            "name",
+            "geom",
+            "description",
+            "theme",
+            "popup_image",
+            "popup_audio_file",
+            "popup_audio_title",
+            "popup_audio_slug",
+            "banner_image",
+            "banner_image_copyright",
+            "weight",
+            "tags",
+            "published",
+        ]
 
-		help_texts = {
-			'popup_audio_title': _('If you have added an audio file to the popup, make sure you give it a title as well'),
-			'description': _('A short description of the location.')
-		}
+        help_texts = {
+            "popup_audio_title": _(
+                "If you have added an audio file to the popup, make sure you give it a title as well"
+            ),
+            "description": _("A short description of the location."),
+        }
 
-	geom = forms.MultiLineStringField(widget=MapBoxGLWidget(attrs={'config': config}), label=_('Line'))
+    geom = forms.MultiLineStringField(
+        widget=MapBoxGLWidget(attrs={"config": config}), label=_("Line")
+    )

@@ -5,21 +5,21 @@ from django.db import migrations
 # same labels by separate imports. The right-hand ID is the canonical record;
 # the labels below make the historical ID choice auditable.
 MERGES = {
-    18: 2,    # Father -> Father
+    18: 2,  # Father -> Father
     372: 64,  # Immigration -> Immigration
     404: 80,  # Work -> Work
-    355: 107, # Old homeland -> Old homeland
-    359: 107, # Old homeland -> Old homeland
-    384: 150, # My New Home -> My New Home
-    390: 161, # The journey back -> The journey back
+    355: 107,  # Old homeland -> Old homeland
+    359: 107,  # Old homeland -> Old homeland
+    384: 150,  # My New Home -> My New Home
+    390: 161,  # The journey back -> The journey back
 }
 
 # These are not duplicate masters. They are language-label collisions where
 # the translation had assigned the wrong meaning to a distinct concept.
 TRANSLATION_CORRECTIONS = {
     (101, "de"): "Englisch",  # English, not German
-    (200, "de"): "Boot",      # Boat, distinct from Ship
-    (200, "it"): "Barca",     # Boat, distinct from Ship
+    (200, "de"): "Boot",  # Boat, distinct from Ship
+    (200, "it"): "Barca",  # Boat, distinct from Ship
 }
 
 
@@ -54,9 +54,7 @@ def merge_concepts(apps, schema_editor):
         LocationPoint.objects.filter(concept_id=duplicate_id).update(
             concept_id=canonical_id
         )
-        Concept.objects.filter(parent_id=duplicate_id).update(
-            parent_id=canonical_id
-        )
+        Concept.objects.filter(parent_id=duplicate_id).update(parent_id=canonical_id)
 
         if not canonical.icon and duplicate.icon:
             canonical.icon = duplicate.icon

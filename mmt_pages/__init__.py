@@ -1,1 +1,1 @@
-default_app_config = 'mmt_pages.apps.MmtPagesConfig'
+default_app_config = "mmt_pages.apps.MmtPagesConfig"
