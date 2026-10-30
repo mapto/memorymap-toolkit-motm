@@ -33,6 +33,10 @@ services:
       - ./media:/app/media
       - ./backups:/app/backups
       - .:/app
+      # Hide host virtualenvs: they are owned by the host user, and
+      # compilemessages walks every directory under /app.
+      - /app/.venv
+      - /app/import/.venv
     depends_on:
       db:
         condition: service_healthy

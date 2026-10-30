@@ -34,7 +34,7 @@ class PersonAdmin(TranslatableAdmin):
             return obj.lifespan.start
         return None
 
-    get_birth_date.short_description = "Birth date"
+    get_birth_date.short_description = "Birth date"  # ty: ignore[unresolved-attribute]  # Django admin attr
 
 
 @admin.register(Interview)
@@ -110,14 +110,14 @@ class LocationPointAdmin(TranslatableAdmin):
             return obj.location.y
         return None
 
-    get_latitude.short_description = "Latitude"
+    get_latitude.short_description = "Latitude"  # ty: ignore[unresolved-attribute]  # Django admin attr
 
     def get_longitude(self, obj):
         if obj.location:
             return obj.location.x
         return None
 
-    get_longitude.short_description = "Longitude"
+    get_longitude.short_description = "Longitude"  # ty: ignore[unresolved-attribute]  # Django admin attr
 
 
 @admin.register(Relationship)
@@ -135,12 +135,12 @@ class RelationshipAdmin(admin.ModelAdmin):
     def from_person(self, obj):
         return f"{obj.person_from.given_name} {obj.person_from.family_name}"
 
-    from_person.short_description = "From"
+    from_person.short_description = "From"  # ty: ignore[unresolved-attribute]  # Django admin attr
 
     def to_person(self, obj):
         return f"{obj.person_to.given_name} {obj.person_to.family_name}"
 
-    to_person.short_description = "To"
+    to_person.short_description = "To"  # ty: ignore[unresolved-attribute]  # Django admin attr
 
 
 @admin.register(LocationRegion)

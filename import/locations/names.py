@@ -12,6 +12,7 @@ Neither function writes files or makes requests. ``db``, ``entities``, and
 """
 
 import regex as re
+
 from locations.synonyms import taxonomy_alias, taxonomy_reviewed_unmapped
 
 
@@ -53,10 +54,7 @@ def canonical_location_name(value, locations_db=None):
         name = str(record.get("name", "")).strip()
         if not name:
             continue
-        record_keys = {
-            normalize_location(name),
-            normalize_location(taxonomy_alias(name)),
-        }
+        record_keys = {normalize_location(name), normalize_location(taxonomy_alias(name))}
         if candidate_keys & record_keys:
             return name
 

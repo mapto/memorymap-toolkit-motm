@@ -37,10 +37,10 @@ class Page(TranslatableModel):
     )
 
     def __unicode__(self):
-        return self.title
+        return self.title  # ty: ignore[unresolved-attribute]  # parler translated field
 
-    def __str__(self):
-        return self.title
+    def __str__(self) -> str:
+        return self.title  # ty: ignore[unresolved-attribute]  # parler translated field
 
     def get_absolute_url(self):
         return reverse("page", args=[self.slug])
@@ -62,7 +62,7 @@ class Page(TranslatableModel):
         """Checks if there's already an instructions page, as above..."""
         if self.is_instructions:
             try:
-                curr_instructions = Page.objects.filter(is_instructions=True).exlude(
+                curr_instructions = Page.objects.filter(is_instructions=True).exclude(
                     id=self.id
                 )[0]
                 curr_instructions.is_instructions = False
@@ -123,7 +123,7 @@ class Section(TranslatableModel):
     )
 
     def __unicode__(self):
-        return self.title
+        return self.title  # ty: ignore[unresolved-attribute]  # parler translated field
 
     def save(self, *args, **kwargs):
         # Clean the html

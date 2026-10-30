@@ -17,17 +17,18 @@ for example ``validate_data``. This module only reads files.
 from __future__ import annotations
 
 import re
+
 from openpyxl import load_workbook
-from timespan import parse_date, parse_date_range
+
 from metadati.values import (
-    clean_value,
-    clean_metadata_value,
     _date_interval,
     _split_biographical_date_range,
+    clean_metadata_value,
+    clean_value,
     parse_coordinates,
     parse_source_label,
 )
-
+from timespan import parse_date, parse_date_range
 
 # ---------------------------------------------------------------------------
 # XLSX reader
@@ -82,14 +83,8 @@ def _update_birth_place(birth_place, value_str, extra_str):
     "Ortsname:" entry, because the first line of the value is then read.
     """
     metadata = " | ".join(value for value in (value_str, extra_str) if value)
-    name_match = re.search(
-        r"(?:^|\||\n)\s*Ortsname\s*:\s*([^|\r\n]+)",
-        metadata,
-        flags=re.IGNORECASE,
-    )
-    birth_place["name"] = (
-        name_match.group(1).strip() if name_match else value_str.splitlines()[0].strip()
-    )
+    name_match = re.search(r"(?:^|\||\n)\s*Ortsname\s*:\s*([^|\r\n]+)", metadata, flags=re.IGNORECASE)
+    birth_place["name"] = name_match.group(1).strip() if name_match else value_str.splitlines()[0].strip()
 
     for part in (p.strip() for p in re.split(r"\||\r?\n", metadata) if p.strip()):
         key, separator, detail = part.partition(":")
@@ -151,14 +146,7 @@ def _new_interview():
     This keeps each source number equal to its list position. Entries that stay
     empty are dropped by ``_parse_person_sheet``.
     """
-    return {
-        "type": None,
-        "place": None,
-        "date": None,
-        "interviewer": None,
-        "archive_id": None,
-        "url": None,
-    }
+    return {"type": None, "place": None, "date": None, "interviewer": None, "archive_id": None, "url": None}
 
 
 def _parse_source_field(field, value, value_str, interviews):
@@ -226,12 +214,7 @@ def _parse_person_sheet(rows):
         "residence_at_source": None,
         "attributes": {},
     }
-    birth_place = {
-        "name": None,
-        "coordinates": None,
-        "wikidata_id": None,
-        "regions": [],
-    }
+    birth_place = {"name": None, "coordinates": None, "wikidata_id": None, "regions": []}
     interviews = []
     identifier = None
     in_sources_section = False
@@ -285,21 +268,9 @@ def _parse_family_sheet(sheet):
     for row in sheet.iter_rows(min_row=4, max_col=7, values_only=True):
         if all(cell is None for cell in row):
             continue
-        (
-            _,
-            relation,
-            given_name,
-            family_name,
-            birth_date_raw,
-            birth_place,
-            notes,
-        ) = row
-        birth_date_interval, death_date_interval = _split_biographical_date_range(
-            birth_date_raw
-        )
-        birth_date, death_date = (
-            parse_date_range(str(birth_date_raw)) if birth_date_raw else (None, None)
-        )
+        (_, relation, given_name, family_name, birth_date_raw, birth_place, notes) = row
+        birth_date_interval, death_date_interval = _split_biographical_date_range(birth_date_raw)
+        birth_date, death_date = parse_date_range(str(birth_date_raw)) if birth_date_raw else (None, None)
         family.append(
             {
                 "relation": clean_value(relation),
@@ -330,9 +301,7 @@ def read_person_record(xlsx_path, sheet_name="Scheda individuale"):
     sheet = wb[sheet_name] if sheet_name in wb.sheetnames else wb.active
     assert sheet is not None, f"No sheet found in {xlsx_path}"
 
-    identifier, person, birth_place, interviews = _parse_person_sheet(
-        _read_sheet_rows(sheet)
-    )
+    identifier, person, birth_place, interviews = _parse_person_sheet(_read_sheet_rows(sheet))
     family = _parse_family_sheet(wb["Familie"]) if "Familie" in wb.sheetnames else []
 
     return {

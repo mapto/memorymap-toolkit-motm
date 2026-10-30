@@ -19,12 +19,12 @@ Run the embedded doctests with::
     python timespan.py
 """
 
-from typing import Any
-from datetime import date
-import regex as re
 import calendar
-
 from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+import regex as re
 
 
 @dataclass(frozen=True)
@@ -130,12 +130,8 @@ MONTHS_DE = {
 }
 
 NAMED_PERIODS = {
-    "1. weltkrieg": Timespan(
-        date(1914, 7, 28), date(1918, 11, 11), is_point=False, certainty="estimated"
-    ),
-    "2. weltkrieg": Timespan(
-        date(1939, 9, 1), date(1945, 9, 2), is_point=False, certainty="estimated"
-    ),
+    "1. weltkrieg": Timespan(date(1914, 7, 28), date(1918, 11, 11), is_point=False, certainty="estimated"),
+    "2. weltkrieg": Timespan(date(1939, 9, 1), date(1945, 9, 2), is_point=False, certainty="estimated"),
 }
 
 
@@ -394,9 +390,7 @@ def parse_timespan(raw: Any) -> Timespan:
         return NAMED_PERIODS[s.lower()]
 
     # Detect qualifier-based vagueness
-    qualifiers = (
-        r"^(ca\.\s*|ab\s+|vor\s+|nach\s+dem\s+|nach\s+|bis\s+|während\s+des\s+\w+\s*)"
-    )
+    qualifiers = r"^(ca\.\s*|ab\s+|vor\s+|nach\s+dem\s+|nach\s+|bis\s+|während\s+des\s+\w+\s*)"
     estimated = bool(re.match(qualifiers, s, re.IGNORECASE))
     s_clean = re.sub(qualifiers, "", s, flags=re.IGNORECASE).strip()
 
@@ -449,13 +443,9 @@ def parse_timespan(raw: Any) -> Timespan:
         end_range = parse_ende(right) or _parse_partial_date_range(right)
         cert = _certainty(left, right)
         if start_range and end_range:
-            return Timespan(
-                start_range[0], end_range[1], is_point=False, certainty=cert
-            )
+            return Timespan(start_range[0], end_range[1], is_point=False, certainty=cert)
         if start_range:
-            return Timespan(
-                start_range[0], start_range[1], is_point=False, certainty=cert
-            )
+            return Timespan(start_range[0], start_range[1], is_point=False, certainty=cert)
         return Timespan()
 
     # En dash — always a range separator
@@ -467,12 +457,7 @@ def parse_timespan(raw: Any) -> Timespan:
     m = re.fullmatch(r"(\d{4})-(\d{4})", s_clean)
     if m:
         cert = _certainty(m.group(1), m.group(2))
-        return Timespan(
-            date(int(m.group(1)), 1, 1),
-            date(int(m.group(2)), 12, 31),
-            is_point=False,
-            certainty=cert,
-        )
+        return Timespan(date(int(m.group(1)), 1, 1), date(int(m.group(2)), 12, 31), is_point=False, certainty=cert)
 
     # YYYY-YY (short end year like 1936-38 → 1936-1938)
     m = re.fullmatch(r"(\d{4})-(\d{2})", s_clean)
@@ -491,10 +476,7 @@ def parse_timespan(raw: Any) -> Timespan:
     if m:
         end_decade = int(m.group(2) + "0")
         return Timespan(
-            date(int(m.group(1)), 1, 1),
-            date(end_decade + 9, 12, 31),
-            is_point=False,
-            certainty="estimated",
+            date(int(m.group(1)), 1, 1), date(end_decade + 9, 12, 31), is_point=False, certainty="estimated"
         )
 
     # Hyphen — separator only if followed by space or letter (protects ISO dates)

@@ -14,6 +14,7 @@
                 ],
                 "projectType": "django"
             }
+            "justMyCode": false
         }
     ]
 }

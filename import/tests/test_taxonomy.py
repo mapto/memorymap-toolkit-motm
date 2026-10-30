@@ -1,8 +1,10 @@
 """Unit tests for the taxonomy package using MAXQDA_Code_System.mmd."""
 
-import pytest
-from pathlib import Path
 from datetime import date
+from pathlib import Path
+
+import pytest
+
 from taxonomy import ROOT_KEY, Taxonomy, TaxonomyError, load_taxonomy
 from timespan import Timespan
 
@@ -47,12 +49,7 @@ class TestZeitangaben:
 
         # Check for month (April 1933) - spans full month
         ts_april_1933 = next(
-            (
-                ts
-                for ts in result
-                if ts.start == date(1933, 4, 1) and ts.end == date(1933, 4, 30)
-            ),
-            None,
+            (ts for ts in result if ts.start == date(1933, 4, 1) and ts.end == date(1933, 4, 30)), None
         )
         assert ts_april_1933 is not None
         assert ts_april_1933.start == date(1933, 4, 1)
@@ -60,12 +57,7 @@ class TestZeitangaben:
 
         # Check for specific date (1. April 1933) - single day
         ts_1april_1933 = next(
-            (
-                ts
-                for ts in result
-                if ts.start == date(1933, 4, 1) and ts.end == date(1933, 4, 1)
-            ),
-            None,
+            (ts for ts in result if ts.start == date(1933, 4, 1) and ts.end == date(1933, 4, 1)), None
         )
         assert ts_1april_1933 is not None
         assert ts_1april_1933.start == date(1933, 4, 1)
@@ -151,14 +143,7 @@ class TestGO:
         """go() addresses should contain hierarchical paths with '/'."""
         result = maxqda_taxonomy.go()
         # Find Adlon entry (a leaf location with Deutschland context)
-        adlon = next(
-            (
-                item
-                for item in result
-                if "Adlon" in item["label"] and "Deutschland" in item["label"]
-            ),
-            None,
-        )
+        adlon = next((item for item in result if "Adlon" in item["label"] and "Deutschland" in item["label"]), None)
         assert adlon is not None
         assert "Deutschland" in adlon["address"]
         assert "/" in adlon["address"]
@@ -208,12 +193,7 @@ class TestImportedGeography:
 class TestConceptNodes:
     def test_repeated_label_within_top_level_category_is_rejected(self):
         taxonomy = Taxonomy(
-            hierarchy={
-                ROOT_KEY: ["Root"],
-                "Root": ["Branch", "Shared"],
-                "Branch": ["Shared"],
-                "Shared": [],
-            }
+            hierarchy={ROOT_KEY: ["Root"], "Root": ["Branch", "Shared"], "Branch": ["Shared"], "Shared": []}
         )
 
         with pytest.raises(TaxonomyError, match="Shared"):
@@ -221,12 +201,7 @@ class TestConceptNodes:
 
     def test_same_label_in_different_top_level_categories_keeps_two_nodes(self):
         taxonomy = Taxonomy(
-            hierarchy={
-                ROOT_KEY: ["Places", "Periods"],
-                "Places": ["Shared"],
-                "Periods": ["Shared"],
-                "Shared": [],
-            }
+            hierarchy={ROOT_KEY: ["Places", "Periods"], "Places": ["Shared"], "Periods": ["Shared"], "Shared": []}
         )
 
         nodes = [node for node in taxonomy.concept_nodes() if node.label == "Shared"]
@@ -236,12 +211,7 @@ class TestConceptNodes:
         assert {node.top_level for node in nodes} == {"Places", "Periods"}
 
     def test_import_aliases_normalize_dashes_and_underscores(self):
-        taxonomy = Taxonomy(
-            hierarchy={
-                ROOT_KEY: ["alte-heimat"],
-                "alte-heimat": [],
-            }
-        )
+        taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["alte-heimat"], "alte-heimat": []})
 
         aliases = taxonomy.import_aliases()
 

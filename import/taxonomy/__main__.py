@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from taxonomy.loader import load_taxonomy
 
-
 if __name__ == "__main__":
     tax = load_taxonomy()
     print(f"Categories: {len(tax.categories)}")

@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-set -e
+# Validate the import project using its own uv environment.
+# Runs from this script's directory so it works from any caller location.
+set -euo pipefail
 
-uv run ruff format $@
+cd "$(dirname "$0")"
 
-uv run ruff check --fix $@
+uv run ruff format .
 
-uv run ty check --fix $@
+uv run ruff check --fix .
 
-uv run pytest --doctest-modules $@
+uv run ty check --fix
+
+uv run pytest --doctest-modules

@@ -50,14 +50,7 @@ def is_empty(val) -> bool:
     >>> is_empty(0)
     False
     """
-    return val is None or str(val).strip() in (
-        "",
-        "nan",
-        "None",
-        "-",
-        "\u2013",
-        "\u2014",
-    )
+    return val is None or str(val).strip() in ("", "nan", "None", "-", "\u2013", "\u2014")
 
 
 def extract_urls_from_text(text):

@@ -10,6 +10,7 @@ This module does no file or API work.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
 from timespan import Timespan
 
 

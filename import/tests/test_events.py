@@ -15,12 +15,7 @@ import pytest
 
 import events
 
-DATA_FILE = (
-    Path(__file__).parents[2]
-    / "data"
-    / "nuove schede"
-    / "chronotopoi_josef_stern_familie_v4a.xlsx"
-)
+DATA_FILE = Path(__file__).parents[2] / "data" / "nuove schede" / "chronotopoi_josef_stern_familie_v4a.xlsx"
 SHEET_NAME = "Josef Stern"
 
 
@@ -77,10 +72,7 @@ def api_stub(monkeypatch):
 
     def fake_location(name, wikidata_qid=None, geonames_id=None, locations_db=None):
         calls["locations"].append(name)
-        calls["location_kwargs"][name] = {
-            "wikidata_qid": wikidata_qid,
-            "geonames_id": geonames_id,
-        }
+        calls["location_kwargs"][name] = {"wikidata_qid": wikidata_qid, "geonames_id": geonames_id}
         return f"loc:{name}"
 
     def fake_timespan(start, end, certainty=None):
@@ -114,30 +106,17 @@ def api_stub(monkeypatch):
 
 class TestEventHelpers:
     def test_prepare_event_data_normalizes_location_and_rejects_missing_fields(self):
-        assert (
-            events.prepare_event_data({"event_label": "", "place_name": "Place"})
-            is None
-        )
-        assert (
-            events.prepare_event_data({"event_label": "Event", "place_name": ""})
-            is None
-        )
+        assert events.prepare_event_data({"event_label": "", "place_name": "Place"}) is None
+        assert events.prepare_event_data({"event_label": "Event", "place_name": ""}) is None
 
-        assert events.prepare_event_data(
-            {"event_label": "Event", "place_name": "Place", "place_detail": "Room"}
-        ) == {
+        assert events.prepare_event_data({"event_label": "Event", "place_name": "Place", "place_detail": "Room"}) == {
             "event_label": "Event",
             "place_name": "Place",
             "location_name": "Place (Room)",
         }
 
     def test_resolve_event_concepts_includes_time_and_person(self):
-        row = {
-            "event_type": "birth",
-            "transport_mode": "train",
-            "place_category": "alte_heimat",
-            "date_label": "1933",
-        }
+        row = {"event_type": "birth", "transport_mode": "train", "place_category": "alte_heimat", "date_label": "1933"}
 
         def resolve(label):
             return f"concept:{label}"
@@ -148,22 +127,14 @@ class TestEventHelpers:
             concept_resolver=resolve,
             time_concept_resolver=lambda label: f"time:{label}",
             person_concept_resolver=lambda label: f"person:{label}",
-        ) == [
-            "concept:birth",
-            "concept:train",
-            "concept:alte_heimat",
-            "time:1933",
-            "person:Ada",
-        ]
+        ) == ["concept:birth", "concept:train", "concept:alte_heimat", "time:1933", "person:Ada"]
 
     def test_create_event_timespan_preserves_certainty(self, monkeypatch):
         calls = []
         monkeypatch.setattr(
             events,
             "get_or_create_timespan",
-            lambda start, end, certainty=None: (
-                calls.append((start, end, certainty)) or 7
-            ),
+            lambda start, end, certainty=None: calls.append((start, end, certainty)) or 7,
         )
 
         timespan_id, certainty = events.create_event_timespan(
@@ -174,9 +145,7 @@ class TestEventHelpers:
         assert certainty == "probable"
         assert calls == [("1933-01-01", None, "probable")]
 
-    def test_detailed_location_resolver_receives_the_full_location_label(
-        self, monkeypatch
-    ):
+    def test_detailed_location_resolver_receives_the_full_location_label(self, monkeypatch):
         locations = []
         resolver_calls = []
 
@@ -189,9 +158,7 @@ class TestEventHelpers:
         event_data = events.prepare_event_data({"event_label": "Event", **row})
 
         result = events.create_event_locations(
-            row,
-            event_data,
-            location_concept_resolver=lambda name: resolver_calls.append(name) or 82,
+            row, event_data, location_concept_resolver=lambda name: resolver_calls.append(name) or 82
         )
 
         assert result == (7, None)
@@ -200,15 +167,7 @@ class TestEventHelpers:
 
     def test_build_event_payload_omits_empty_relationships(self):
         payload = events.build_event_payload(
-            {"event_label": "Event"},
-            "altro",
-            "certain",
-            None,
-            "location:1",
-            None,
-            None,
-            ["concept:1"],
-            [],
+            {"event_label": "Event"}, "altro", "certain", None, "location:1", None, None, ["concept:1"], []
         )
 
         assert payload == {
@@ -224,9 +183,7 @@ class TestCreateEventFromRowPayload:
     def test_birth_event_populates_all_fields(self, person_df, api_stub):
         row = row_by_label(person_df, "Alte Heimat Geburt")
 
-        event_id = events.create_event_from_row(
-            row, "Josef Stern", start_location=row["start_location"]
-        )
+        event_id = events.create_event_from_row(row, "Josef Stern", start_location=row["start_location"])
 
         assert event_id == 42
         endpoint, payload = api_stub["posted"][0]
@@ -245,14 +202,10 @@ class TestCreateEventFromRowPayload:
         assert payload["concepts"] == ["concept:birth", "concept:alte_heimat"]
         assert len(payload["urls"]) == 3  # geonames, wikidata, giessen.de
 
-    def test_uncertain_event_is_not_confirmed_and_has_single_url(
-        self, person_df, api_stub
-    ):
+    def test_uncertain_event_is_not_confirmed_and_has_single_url(self, person_df, api_stub):
         row = row_by_label(person_df, "Wohnort", occurrence=0)
 
-        events.create_event_from_row(
-            row, "Josef Stern", start_location=row["start_location"]
-        )
+        events.create_event_from_row(row, "Josef Stern", start_location=row["start_location"])
 
         _, payload = api_stub["posted"][0]
         assert payload["is_confirmed"] is False
@@ -263,31 +216,21 @@ class TestCreateEventFromRowPayload:
         row = row_by_label(person_df, "Hachschara")
         assert row["start_location"] != row["end_location"]
 
-        events.create_event_from_row(
-            row, "Josef Stern", start_location=row["start_location"]
-        )
+        events.create_event_from_row(row, "Josef Stern", start_location=row["start_location"])
 
         _, payload = api_stub["posted"][0]
         assert payload["end_location"] == "loc:Schlesien"
         assert payload["start_location"] == "loc:Gießen"
         assert "urls" not in payload  # no external_links on this row
 
-    def test_lifecycle_falls_back_to_event_label_when_categories_are_ambiguous(
-        self, person_df, api_stub
-    ):
+    def test_lifecycle_falls_back_to_event_label_when_categories_are_ambiguous(self, person_df, api_stub):
         row = row_by_label(person_df, "Auswanderung", occurrence=0)
 
-        events.create_event_from_row(
-            row, "Josef Stern", start_location=row["start_location"]
-        )
+        events.create_event_from_row(row, "Josef Stern", start_location=row["start_location"])
 
         _, payload = api_stub["posted"][0]
         assert payload["lifecycle"] == "auswanderung"
-        assert payload["concepts"] == [
-            "concept:emigration_transit",
-            "concept:Zug",
-            "concept:verkehrsmittel",
-        ]
+        assert payload["concepts"] == ["concept:emigration_transit", "concept:Zug", "concept:verkehrsmittel"]
 
     def test_missing_event_label_skips_creation(self, api_stub):
         row = {"event_label": "", "place_name": "Gießen"}
@@ -316,13 +259,9 @@ class TestCreateEventFromRowPayload:
 
     def test_wikidata_and_geonames_ids_passed_to_location(self, person_df, api_stub):
         row = row_by_label(person_df, "Alte Heimat Geburt")
-        assert (
-            row["wikidata_qid"] and row["geonames_id"]
-        )  # sanity check on fixture data
+        assert row["wikidata_qid"] and row["geonames_id"]  # sanity check on fixture data
 
-        events.create_event_from_row(
-            row, "Josef Stern", start_location=row["start_location"]
-        )
+        events.create_event_from_row(row, "Josef Stern", start_location=row["start_location"])
 
         kwargs = api_stub["location_kwargs"]["Gießen (Marktplatz 11)"]
         # geonames_id round-trips through pandas as a "N.0" float string;
@@ -341,9 +280,7 @@ class TestCreateEventFromRowPayload:
             ("", False),
         ],
     )
-    def test_is_confirmed_matches_date_certainty(
-        self, api_stub, date_certainty, expected
-    ):
+    def test_is_confirmed_matches_date_certainty(self, api_stub, date_certainty, expected):
         row = {
             "event_label": "Event",
             "place_name": "Somewhere",
@@ -372,19 +309,11 @@ class TestCreateEventFromRowPayload:
         _, payload = api_stub["posted"][0]
         assert payload["concepts"] == ["concept:alte_heimat"]
 
-    def test_processing_entire_sheet_creates_one_event_per_valid_row(
-        self, person_df, api_stub
-    ):
-        expected = sum(
-            1
-            for _, row in person_df.iterrows()
-            if row["event_label"].strip() and row["place_name"].strip()
-        )
+    def test_processing_entire_sheet_creates_one_event_per_valid_row(self, person_df, api_stub):
+        expected = sum(1 for _, row in person_df.iterrows() if row["event_label"].strip() and row["place_name"].strip())
 
         results = [
-            events.create_event_from_row(
-                row.to_dict(), "Josef Stern", start_location=row["start_location"]
-            )
+            events.create_event_from_row(row.to_dict(), "Josef Stern", start_location=row["start_location"])
             for _, row in person_df.iterrows()
         ]
 

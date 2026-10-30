@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
+
 from person_taxonomy.keys import person_taxonomy_key
 
 
@@ -103,9 +104,7 @@ class PersonTaxonomySynonyms:
         """Return the metadata workbook reviewed for a chronotopi workbook."""
         return self.metadata_by_chronotopi.get(Path(str(chronotopi_source)).name)
 
-    def metadata_relative_name(
-        self, metadata_source: str | Path | None, relation: str
-    ) -> PersonName | None:
+    def metadata_relative_name(self, metadata_source: str | Path | None, relation: str) -> PersonName | None:
         """Return the reviewed person for an unnamed relative of one workbook.
 
         ``metadati.relationships.create_relationship`` calls this when a relative's

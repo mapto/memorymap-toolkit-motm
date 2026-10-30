@@ -16,21 +16,17 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Mapping
-from person_taxonomy import load_person_taxonomy_synonyms
+
+from person_biography.identity import _clean_name, _identity_from_name
+from person_biography.merge import _combine_source_facts, _merge_biographies
 from person_biography.model import (
-    PersonBiographyError,
-    PersonBiographyConflictError,
     PersonBiography,
+    PersonBiographyConflictError,
+    PersonBiographyError,
     _MutableBiography,
 )
-from person_biography.identity import _clean_name, _identity_from_name
-from person_biography.sources import (
-    _collect_sheet_facts,
-    _rows_for_sheet,
-    _basename,
-    _metadata_for_workbook,
-)
-from person_biography.merge import _combine_source_facts, _merge_biographies
+from person_biography.sources import _basename, _collect_sheet_facts, _metadata_for_workbook, _rows_for_sheet
+from person_taxonomy import load_person_taxonomy_synonyms
 
 
 def build_person_biography_plan(
@@ -81,16 +77,10 @@ def build_person_biography_plan(
         workbook_name = _basename(workbook_path)
         metadata_name = config.metadata_workbook_for(workbook_name)
         if not metadata_name:
-            raise PersonBiographyError(
-                f"No metadata workbook is configured for chronotopi source "
-                f"{workbook_name!r}"
-            )
+            raise PersonBiographyError(f"No metadata workbook is configured for chronotopi source {workbook_name!r}")
         metadata_path = source_root / metadata_name
         if not metadata_path.is_file():
-            raise PersonBiographyError(
-                f"Metadata workbook for {workbook_name!r} was not found: "
-                f"{metadata_path}"
-            )
+            raise PersonBiographyError(f"Metadata workbook for {workbook_name!r} was not found: {metadata_path}")
         metadata_people = _metadata_for_workbook(metadata_path, aliases)
 
         for sheet_name in sheet_names:
@@ -98,11 +88,7 @@ def build_person_biography_plan(
             if not cleaned_sheet or cleaned_sheet.startswith("_"):
                 continue
             previous_owner = source_owners.get(cleaned_sheet)
-            if (
-                previous_owner
-                and previous_owner != workbook_name
-                and not has_source_workbook_column
-            ):
+            if previous_owner and previous_owner != workbook_name and not has_source_workbook_column:
                 raise PersonBiographyError(
                     f"Chronotopi sheet {cleaned_sheet!r} appears in multiple "
                     "workbooks; add a source_workbook column before validating"
@@ -112,23 +98,12 @@ def build_person_biography_plan(
             rows = _rows_for_sheet(dataframe, workbook_name, cleaned_sheet)
             identity_key = _identity_from_name(cleaned_sheet, aliases)
             source_label = f"{workbook_name} / {cleaned_sheet}"
-            facts = _collect_sheet_facts(
-                cleaned_sheet,
-                identity_key,
-                rows,
-                source_label,
-                conflicts,
-            )
+            facts = _collect_sheet_facts(cleaned_sheet, identity_key, rows, source_label, conflicts)
             if not facts.has_biographical_event:
                 continue
 
             metadata = metadata_people.get(identity_key)
-            facts = _combine_source_facts(
-                facts,
-                metadata,
-                metadata_name,
-                conflicts,
-            )
+            facts = _combine_source_facts(facts, metadata, metadata_name, conflicts)
             if identity_key in plan:
                 _merge_biographies(plan[identity_key], facts, conflicts)
             else:

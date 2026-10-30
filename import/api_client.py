@@ -23,20 +23,16 @@ Usage::
 
 from __future__ import annotations
 
-from datetime import date, datetime
 import os
 import re
 import time
+from datetime import date, datetime
 
 import requests
 from requests.exceptions import ConnectionError as ReqConnectionError
 
-from person_taxonomy import (
-    person_taxonomy_alias,
-    person_taxonomy_key,
-)
+from person_taxonomy import person_taxonomy_alias, person_taxonomy_key
 from utils import clean_str, is_empty
-
 
 # ---------------------------------------------------------------------------
 # Session & config
@@ -69,11 +65,7 @@ def _retry(fn, *args, **kwargs):  # type: ignore[no-untyped-def]
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             return fn(*args, **kwargs)
-        except (
-            ReqConnectionError,
-            requests.exceptions.ChunkedEncodingError,
-            ConnectionResetError,
-        ) as exc:
+        except (ReqConnectionError, requests.exceptions.ChunkedEncodingError, ConnectionResetError) as exc:
             if attempt == _MAX_RETRIES:
                 raise
             print(
@@ -190,9 +182,7 @@ def api_bulk_upsert(endpoint, items):
     under ``errors``, next to ``created``, ``updated``, ``created_items``, and
     ``updated_items`` in the returned dict.
     """
-    resp = _retry(
-        SESSION.post, f"{BASE_URL}/{endpoint}/bulk_upsert/", json={"items": items}
-    )
+    resp = _retry(SESSION.post, f"{BASE_URL}/{endpoint}/bulk_upsert/", json={"items": items})
     resp.raise_for_status()
     return resp.json()
 
@@ -207,9 +197,7 @@ def api_bulk_update(endpoint, items):
     ``locations/db.py`` does when it sets each location's region, so no lookup is
     needed. The returned dict holds ``updated``, ``errors``, and ``updated_items``.
     """
-    resp = _retry(
-        SESSION.patch, f"{BASE_URL}/{endpoint}/bulk_update/", json={"items": items}
-    )
+    resp = _retry(SESSION.patch, f"{BASE_URL}/{endpoint}/bulk_update/", json={"items": items})
     resp.raise_for_status()
     return resp.json()
 
@@ -223,9 +211,7 @@ def api_bulk_create(endpoint, items):
     raised. The returned dict holds ``created``, ``errors``, and ``items``. No
     module in ``import/`` calls this helper yet.
     """
-    resp = _retry(
-        SESSION.post, f"{BASE_URL}/{endpoint}/bulk_create/", json={"items": items}
-    )
+    resp = _retry(SESSION.post, f"{BASE_URL}/{endpoint}/bulk_create/", json={"items": items})
     resp.raise_for_status()
     return resp.json()
 
@@ -264,22 +250,14 @@ def get_or_create_concept(label, parent_id=None, icon=None, identity=None):
     if " > " in label and parent_id is None:
         parts = [p.strip() for p in label.split(" > ", 1)]
         parent_id = get_or_create_concept(parts[0])
-        return get_or_create_concept(
-            parts[1], parent_id=parent_id, icon=icon, identity=identity
-        )
+        return get_or_create_concept(parts[1], parent_id=parent_id, icon=icon, identity=identity)
 
     key = (identity or label.casefold(), parent_id)
     if key in _concept_cache:
         return _concept_cache[key]
     existing = api_get("concepts", params={"search": label})
     match = next(
-        (
-            c
-            for c in existing
-            if c["label"].casefold() == label.casefold()
-            and c.get("parent") == parent_id
-        ),
-        None,
+        (c for c in existing if c["label"].casefold() == label.casefold() and c.get("parent") == parent_id), None
     )
     if match:
         updates = {}
@@ -362,22 +340,13 @@ def _person_identity_key(person):
     ``family, given`` fields. ``get_person_id`` uses this key to find duplicates
     of an alias target before merging them.
     """
-    given_names = dict.fromkeys(
-        name
-        for name in (person.get("given_name"), person.get("previous_given_name"))
-        if name
-    )
+    given_names = dict.fromkeys(name for name in (person.get("given_name"), person.get("previous_given_name")) if name)
     family_names = dict.fromkeys(
-        name
-        for name in (person.get("family_name"), person.get("previous_family_name"))
-        if name
+        name for name in (person.get("family_name"), person.get("previous_family_name")) if name
     )
     for given_name in given_names:
         for family_name in family_names:
-            for variant in (
-                f"{given_name} {family_name}",
-                f"{family_name}, {given_name}",
-            ):
+            for variant in (f"{given_name} {family_name}", f"{family_name}, {given_name}"):
                 target = person_taxonomy_alias(variant)
                 if target:
                     return person_taxonomy_key(target)
@@ -434,17 +403,10 @@ def _find_person_by_name(persons, raw_name):
             continue
         exact_full = full_tokens == source_tokens
         exact_family = family_tokens == source_tokens[-1:]
-        matching_edges = (
-            full_tokens[0] == source_tokens[0] and full_tokens[-1] == source_tokens[-1]
-        )
+        matching_edges = full_tokens[0] == source_tokens[0] and full_tokens[-1] == source_tokens[-1]
         if not matching_edges or not _is_subsequence(source_tokens, full_tokens):
             continue
-        candidates.append(
-            (
-                (exact_full, exact_family, matching_edges, -len(full_tokens)),
-                person,
-            )
-        )
+        candidates.append(((exact_full, exact_family, matching_edges, -len(full_tokens)), person))
     if not candidates:
         return None
     candidates.sort(key=lambda candidate: candidate[0], reverse=True)
@@ -465,13 +427,8 @@ def _is_split_of_canonical_name(person, given, family):
     """
     if (person.get("given_name"), person.get("family_name")) == (given, family):
         return False
-    stored_tokens = _name_tokens(person.get("given_name")) + _name_tokens(
-        person.get("family_name")
-    )
-    return bool(stored_tokens) and stored_tokens in (
-        _name_tokens(given),
-        _name_tokens(f"{given} {family}"),
-    )
+    stored_tokens = _name_tokens(person.get("given_name")) + _name_tokens(person.get("family_name"))
+    return bool(stored_tokens) and stored_tokens in (_name_tokens(given), _name_tokens(f"{given} {family}"))
 
 
 def get_person_id(protagonist_col, name_col, identifier=None):
@@ -535,25 +492,14 @@ def get_person_id(protagonist_col, name_col, identifier=None):
             existing_by_id[person["id"]] = person
     candidates = list(existing_by_id.values())
     if alias_target:
-        identity_matches = [
-            person
-            for person in candidates
-            if _person_identity_key(person) == identity_key
-        ]
-        identifier_matches = [
-            person
-            for person in candidates
-            if identifier and person.get("identifier") == identifier
-        ]
+        identity_matches = [person for person in candidates if _person_identity_key(person) == identity_key]
+        identifier_matches = [person for person in candidates if identifier and person.get("identifier") == identifier]
         if identifier_matches:
             match = min(identifier_matches, key=lambda person: person["id"])
         else:
             identity_matches.sort(
                 key=lambda person: (
-                    person_taxonomy_key(
-                        f"{person.get('family_name', '')}, "
-                        f"{person.get('given_name', '')}"
-                    )
+                    person_taxonomy_key(f"{person.get('family_name', '')}, {person.get('given_name', '')}")
                     != identity_key,
                     not bool(person.get("identifier")),
                     person["id"],
@@ -569,23 +515,12 @@ def get_person_id(protagonist_col, name_col, identifier=None):
             if duplicates:
                 for duplicate in duplicates.values():
                     if _is_split_of_canonical_name(duplicate, given, family):
-                        api_patch(
-                            "persons",
-                            duplicate["id"],
-                            {"given_name": given, "family_name": family},
-                        )
-                api_post(
-                    f"persons/{match['id']}/merge",
-                    {"duplicate_ids": list(duplicates)},
-                )
+                        api_patch("persons", duplicate["id"], {"given_name": given, "family_name": family})
+                api_post(f"persons/{match['id']}/merge", {"duplicate_ids": list(duplicates)})
                 refreshed = api_get(f"persons/{match['id']}")
                 if isinstance(refreshed, dict):
                     match = refreshed
-            if (
-                identifier
-                and match.get("identifier")
-                and match.get("identifier") != identifier
-            ):
+            if identifier and match.get("identifier") and match.get("identifier") != identifier:
                 raise ValueError(
                     f"Reviewed Person alias {raw_name!r} resolves to Person "
                     f"{match['id']} with identifier {match['identifier']!r}, "
@@ -608,20 +543,14 @@ def get_person_id(protagonist_col, name_col, identifier=None):
                     and match.get("family_name")
                     and match.get("family_name") != family
                 ):
-                    previous_names["previous_family_name"] = match.get(
-                        "family_name", ""
-                    )
+                    previous_names["previous_family_name"] = match.get("family_name", "")
                 api_patch(
                     "persons",
                     match["id"],
                     {
                         "given_name": given,
                         "family_name": family,
-                        **(
-                            {"identifier": identifier}
-                            if identifier and not match.get("identifier")
-                            else {}
-                        ),
+                        **({"identifier": identifier} if identifier and not match.get("identifier") else {}),
                         **previous_names,
                     },
                 )
@@ -704,14 +633,7 @@ def normalize_interview_type(value):
 
 
 def build_interview_payload(
-    archive_id,
-    *,
-    interviewee=None,
-    interviewer=None,
-    interview_type=None,
-    interview_date=None,
-    place=None,
-    urls=None,
+    archive_id, *, interviewee=None, interviewer=None, interview_type=None, interview_date=None, place=None, urls=None
 ):
     """Build the canonical Interview payload shared by all importers.
 
@@ -767,9 +689,7 @@ def upsert_interviews(payloads):
         for field, value in payload.items():
             if field != "archive_id" and value not in (None, ""):
                 if field == "urls":
-                    merged[field] = list(
-                        dict.fromkeys([*merged.get(field, []), *value])
-                    )
+                    merged[field] = list(dict.fromkeys([*merged.get(field, []), *value]))
                 else:
                     merged[field] = value
 
@@ -782,18 +702,12 @@ def upsert_interviews(payloads):
         return {}, [f"interview bulk upsert: {exc}"]
 
     interview_ids = {}
-    for item in [
-        *response.get("created_items", []),
-        *response.get("updated_items", []),
-    ]:
+    for item in [*response.get("created_items", []), *response.get("updated_items", [])]:
         archive_id = normalize_interview_id(item.get("archive_id"))
         if archive_id and item.get("id") is not None:
             interview_ids[archive_id] = item["id"]
 
-    errors = [
-        f"interview {item.get('index', '?')}: {item.get('error', item)}"
-        for item in response.get("errors", [])
-    ]
+    errors = [f"interview {item.get('index', '?')}: {item.get('error', item)}" for item in response.get("errors", [])]
     return interview_ids, errors
 
 

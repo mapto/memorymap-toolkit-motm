@@ -20,73 +20,53 @@ Usage, from the ``import`` folder::
     import_person_biographies(plan, locations_db=db, location_concept_resolver=f)
 """
 
-from person_biography.model import (
-    PersonBiographyError,
-    PersonBiographyConflictError,
-    PersonBiography,
-    _MutableBiography,
-)
-
 from person_biography.identity import (
-    _clean_name,
     _alias_target,
+    _api_identity,
+    _clean_name,
     _identity_from_name,
     _identity_from_person_fields,
-    _api_identity,
     _people_by_identity,
 )
-
-from person_biography.spans import (
-    _parse_span,
-    _span_from_interval,
-    _record_span,
-    _span_intersection,
-    _span_label,
-    _event_date_span,
-    _merge_span,
-    _stored_date_span,
+from person_biography.importer import _choose_date, import_person_biographies
+from person_biography.merge import _combine_source_facts, _merge_biographies
+from person_biography.model import (
+    PersonBiography,
+    PersonBiographyConflictError,
+    PersonBiographyError,
+    _MutableBiography,
 )
-
 from person_biography.places import (
     _clean_place,
+    _location_name,
+    _merge_place,
     _normalized_place,
     _place_match_keys,
     place_names_equivalent,
-    _merge_place,
-    _location_name,
 )
-
+from person_biography.plan import _plan_values, build_person_biography_plan
 from person_biography.sources import (
     _BIRTH_WORDS,
     _DEATH_WORDS,
     _OTHER_SUBJECT_RE,
-    _classify_biographical_event,
-    _metadata_people,
-    _collect_sheet_facts,
-    _rows_for_sheet,
     _basename,
+    _classify_biographical_event,
+    _collect_sheet_facts,
     _metadata_for_workbook,
+    _metadata_people,
+    _rows_for_sheet,
 )
-
-from person_biography.merge import (
-    _combine_source_facts,
-    _merge_biographies,
+from person_biography.spans import (
+    _event_date_span,
+    _merge_span,
+    _parse_span,
+    _record_span,
+    _span_from_interval,
+    _span_intersection,
+    _span_label,
+    _stored_date_span,
 )
-
-from person_biography.plan import (
-    build_person_biography_plan,
-    _plan_values,
-)
-
-from person_biography.validate import (
-    _as_object_list,
-    validate_existing_person_biographies,
-)
-
-from person_biography.importer import (
-    _choose_date,
-    import_person_biographies,
-)
+from person_biography.validate import _as_object_list, validate_existing_person_biographies
 
 __all__ = [
     "PersonBiographyError",

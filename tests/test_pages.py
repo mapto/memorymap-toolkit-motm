@@ -1,13 +1,6 @@
-# Django core
 from django.test import TestCase
 
-# 3rd party Django apps
-
-# Memory Map Toolkit
-
-from .models import Page
-
-# Other modules
+from mmt_pages.models import Page
 
 
 class PageModelTestCase(TestCase):

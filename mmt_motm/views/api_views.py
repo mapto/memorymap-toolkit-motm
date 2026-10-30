@@ -59,7 +59,7 @@ class PersonViewSet(BulkMixin, viewsets.ModelViewSet):
                 self.get_object().pk,
                 duplicate_ids,
             )
-        except Person.DoesNotExist:
+        except Person.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
             return Response(
                 {"detail": "Canonical Person was not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -96,7 +96,7 @@ class RelationshipTypeViewSet(viewsets.ModelViewSet):
 
 
 class RelationshipViewSet(viewsets.ModelViewSet):
-    queryset = Relationship.objects.all()
+    queryset = Relationship.objects.all()  # ty: ignore[unresolved-attribute]  # Django dynamic manager
     serializer_class = RelationshipSerializer
 
 
@@ -131,12 +131,12 @@ class ConceptViewSet(BulkMixin, viewsets.ModelViewSet):
 
 
 class TimespanViewSet(BulkMixin, viewsets.ModelViewSet):
-    queryset = Timespan.objects.all()
+    queryset = Timespan.objects.all()  # ty: ignore[unresolved-attribute]  # Django dynamic manager
     serializer_class = TimespanSerializer
     bulk_lookup_field = "start"
 
 
 class URLViewSet(BulkMixin, viewsets.ModelViewSet):
-    queryset = URL.objects.all()
+    queryset = URL.objects.all()  # ty: ignore[unresolved-attribute]  # Django dynamic manager
     serializer_class = URLSerializer
     bulk_lookup_field = "url"

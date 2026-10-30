@@ -14,10 +14,10 @@ from easy_thumbnails.files import get_thumbnailer
 from filer.models import File
 
 # Memory Map Toolkit
-from .models import Theme, Document, Image, AudioFile
-from .models import Point as MmtPoint
-from .models import Line as MmtLine
-from .models import Polygon as MmtPolygon
+from mmt_map.models import Theme, Document, Image, AudioFile
+from mmt_map.models import Point as MmtPoint
+from mmt_map.models import Line as MmtLine
+from mmt_map.models import Polygon as MmtPolygon
 
 
 # Model Tests
@@ -199,7 +199,7 @@ class AbstractAttachmentModelTestCase(TestCase):
             content_type="audio/mpeg",
         )
 
-        return AudioFile.objects.create(
+        return AudioFile.objects.create(  # ty: ignore[unresolved-attribute]  # Django dynamic manager
             title="test audio file", file=File(file=test_audio_file).save(), point=point
         )
 

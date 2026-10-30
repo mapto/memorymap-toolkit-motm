@@ -68,7 +68,7 @@ from .serializers import (
 
 
 @api_view()
-def feature(request, pk, source_layer):
+def feature(request, pk, source_layer: str) -> Response:
     """
     Returns a GeoJSON representation of a single feature
     """
@@ -85,11 +85,11 @@ def feature(request, pk, source_layer):
         line = Line.objects.get(id=pk)
         serializer = LineSerializer(line)
 
-    return Response(serializer.data)
+    return Response(serializer.data)  # ty: ignore[unresolved-attribute]  # None for unknown layer
 
 
 @api_view()
-def feature_detail(request, pk, source_layer):
+def feature_detail(request, pk, source_layer) -> Response:
     """
     Returns a JSON representation of a single feature and all of its attachements
     """
@@ -105,11 +105,11 @@ def feature_detail(request, pk, source_layer):
         line = Line.objects.get(id=pk)
         serializer = LineDetailSerializer(line)
 
-    return Response(serializer.data)
+    return Response(serializer.data)  # ty: ignore[unresolved-attribute]  # None for unknown layer
 
 
 @api_view()
-def feature_detail_by_uuid(request, uuid):
+def feature_detail_by_uuid(request, uuid) -> Response:
     """
     Returns a JSON representation of a single feature and all of its attachements
     """
@@ -119,7 +119,7 @@ def feature_detail_by_uuid(request, uuid):
     try:
         feature = Point.objects.get(uuid=uuid)
         serializer = PointDetailSerializer(feature)
-    except Point.DoesNotExist:
+    except Point.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
         pass
 
     try:
@@ -137,7 +137,7 @@ def feature_detail_by_uuid(request, uuid):
     if not feature:
         return Response("Feature not found", status=status.HTTP_404_NOT_FOUND)
 
-    return Response(serializer.data)
+    return Response(serializer.data)  # ty: ignore[unresolved-attribute]  # None for unknown layer
 
 
 @api_view()
@@ -163,7 +163,7 @@ def feature_by_uuid(request, uuid):
             serializer = TersePointSerializer(feature)
         else:
             serializer = PointSerializer(feature)
-    except Point.DoesNotExist:
+    except Point.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
         pass
 
     try:
@@ -196,7 +196,7 @@ def feature_by_uuid(request, uuid):
     if not feature:
         return Response("Feature not found", status=status.HTTP_404_NOT_FOUND)
 
-    return Response(serializer.data)
+    return Response(serializer.data)  # ty: ignore[unresolved-attribute]  # None for unknown layer
 
 
 @api_view()
@@ -420,19 +420,19 @@ def feature_attachments(request, pk, source_layer):
         feature = get_object_or_404(Point, id=pk)
         documents = Document.objects.filter(point=feature, published=True)
         images = Image.objects.filter(point=feature, published=True)
-        audio = AudioFile.objects.filter(point=feature, published=True)
+        audio = AudioFile.objects.filter(point=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = PointSerializer(feature)
     elif source_layer == "polygons":
         feature = get_object_or_404(Polygon, id=pk)
         documents = Document.objects.filter(polygon=feature, published=True)
         images = Image.objects.filter(polygon=feature, published=True)
-        audio = AudioFile.objects.filter(polygon=feature, published=True)
+        audio = AudioFile.objects.filter(polygon=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = PolygonSerializer(feature)
     elif source_layer == "lines":
         feature = get_object_or_404(Line, id=pk)
         documents = Document.objects.filter(line=feature, published=True)
         images = Image.objects.filter(line=feature, published=True)
-        audio = AudioFile.objects.filter(line=feature, published=True)
+        audio = AudioFile.objects.filter(line=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = LineSerializer(feature)
 
     attachments_base = {"documents": documents, "images": images, "audio": audio}
@@ -475,25 +475,25 @@ def feature_attachments_by_uuid(request, uuid):
         feature = Point.objects.get(uuid=uuid)
         documents = Document.objects.filter(point=feature, published=True)
         images = Image.objects.filter(point=feature, published=True)
-        audio = AudioFile.objects.filter(point=feature, published=True)
+        audio = AudioFile.objects.filter(point=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = PointSerializer(feature)
-    except Point.DoesNotExist:
+    except Point.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
         pass
 
     try:
         feature = MultiPoint.objects.get(uuid=uuid)
         documents = Document.objects.filter(multipoint=feature, published=True)
         images = Image.objects.filter(multipoint=feature, published=True)
-        audio = AudioFile.objects.filter(multipoint=feature, published=True)
+        audio = AudioFile.objects.filter(multipoint=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = PointSerializer(feature)
-    except MultiPoint.DoesNotExist:
+    except MultiPoint.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
         pass
 
     try:
         feature = Polygon.objects.get(uuid=uuid)
         documents = Document.objects.filter(polygon=feature, published=True)
         images = Image.objects.filter(polygon=feature, published=True)
-        audio = AudioFile.objects.filter(polygon=feature, published=True)
+        audio = AudioFile.objects.filter(polygon=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = PolygonSerializer(feature)
     except Exception:
         pass
@@ -502,7 +502,7 @@ def feature_attachments_by_uuid(request, uuid):
         feature = Line.objects.get(uuid=uuid)
         documents = Document.objects.filter(line=feature, published=True)
         images = Image.objects.filter(line=feature, published=True)
-        audio = AudioFile.objects.filter(line=feature, published=True)
+        audio = AudioFile.objects.filter(line=feature, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         feature_serializer = LineSerializer(feature)
     except Exception:
         pass
@@ -529,7 +529,7 @@ def feature_attachments_by_uuid(request, uuid):
         elif a.__class__.__name__.lower() == "audiofile":
             serializer = AudioFileSerializer(a)
 
-        attachments_json.append(serializer.data)
+        attachments_json.append(serializer.data)  # ty: ignore[unresolved-attribute]  # None for unknown type
 
     feature = feature_serializer.data
 
@@ -545,7 +545,7 @@ def feature_document_by_uuid(request, uuid, slug):
     try:
         feature = Point.objects.get(uuid=uuid)
         document = Document.objects.get(point=feature, slug=slug)
-    except Point.DoesNotExist:
+    except Point.DoesNotExist:  # ty: ignore[unresolved-attribute]  # Django DoesNotExist
         pass
 
     try:
@@ -700,7 +700,7 @@ def site_config(request):
             "active": True,
         }
 
-    taglists = TagList.objects.filter(published=True).order_by("order")
+    taglists = TagList.objects.filter(published=True).order_by("order")  # ty: ignore[unresolved-attribute]  # Django dynamic manager
     serializer = TagListSerializer(taglists, many=True)
 
     for tl in serializer.data:
@@ -917,7 +917,7 @@ def filterable_feature_list(request):
 
         # Get the themes and tags - not sure this extra step is needed
         themes = Theme.objects.filter(id__in=theme_ids)
-        tags = Tag.objects.filter(name__in=tag_names)
+        tags = Tag.objects.filter(name__in=tag_names)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
 
         # If there are no hits, return 404
         if (themes.count() == 0) and (tags.count() == 0):
@@ -928,7 +928,7 @@ def filterable_feature_list(request):
         isFiltered = False
 
         if (themes.count() != Theme.objects.all().count()) or (
-            tags.count() != Tag.objects.filter(taglist__isnull=False).count()
+            tags.count() != Tag.objects.filter(taglist__isnull=False).count()  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         ):
             isFiltered = True
 
@@ -941,7 +941,7 @@ def filterable_feature_list(request):
 
         if isFiltered:  # Only do this if any filters are active
             print("fired")
-            tag_lists = TagList.objects.all()
+            tag_lists = TagList.objects.all()  # ty: ignore[unresolved-attribute]  # Django dynamic manager
 
             for tl in tag_lists:
                 q_objects = Q()

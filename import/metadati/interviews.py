@@ -16,10 +16,9 @@ for each source in the record.
 from __future__ import annotations
 
 from api_client import build_interview_payload, get_or_create_url, upsert_interviews
-from utils import is_empty
-from metadati.values import parse_name
 from metadati.people import get_or_create_person
-
+from metadati.values import parse_name
+from utils import is_empty
 
 # ---------------------------------------------------------------------------
 # Interview
@@ -43,12 +42,7 @@ def create_interview(person_id, data):
     interviewer_id = None
     if not is_empty(data.get("interviewer")):
         given, family = parse_name(data["interviewer"])
-        interviewer_id = get_or_create_person(
-            {
-                "given_name": given,
-                "family_name": family,
-            }
-        )
+        interviewer_id = get_or_create_person({"given_name": given, "family_name": family})
 
     url_id = get_or_create_url(data.get("url")) if data.get("url") else None
 

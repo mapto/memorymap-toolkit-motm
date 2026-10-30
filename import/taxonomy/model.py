@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
 # Default icons for root categories.  Extend this dict to add icons for
 # categories that don't have an abbreviation prefix.
 ROOT_ICONS: dict[str, str] = {
@@ -86,9 +85,7 @@ def _walk_leaves(tree: dict[str, list], node: str) -> list[str]:
     return leaves
 
 
-def _walk_all_nodes(
-    tree: dict[str, list], node: str, root: str, out: dict[str, str]
-) -> None:
+def _walk_all_nodes(tree: dict[str, list], node: str, root: str, out: dict[str, str]) -> None:
     """Recursively map every descendant of *node* to *root*."""
     for child in tree.get(node, []):
         out[child] = root

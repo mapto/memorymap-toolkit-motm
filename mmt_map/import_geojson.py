@@ -44,7 +44,7 @@ def import_geojson(
     # Create the TagLists, if necessary
     if props_to_tags:
         for key in props_to_tags.keys():
-            TagList.objects.get_or_create(name=key, published=True)
+            TagList.objects.get_or_create(name=key, published=True)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
 
     for f in data["features"]:
         try:
@@ -54,7 +54,7 @@ def import_geojson(
             continue
 
         # If there aren't any coordinates, don't add the record...
-        if len(geom.coords) == 0:
+        if len(geom.coords) == 0:  # ty: ignore[unresolved-attribute]  # GEOS coords on geometry subclass
             print("No geometry")
             continue
 
@@ -137,8 +137,8 @@ def import_geojson(
                 fp.write(r.content)
 
                 try:
-                    feature.popup_image.save(file_name, files.File(fp))
-                    feature.save()
+                    feature.popup_image.save(file_name, files.File(fp))  # ty: ignore[unresolved-attribute]  # feature set in branches above
+                    feature.save()  # ty: ignore[unresolved-attribute]  # feature set in branches above
                 except Exception as err:
                     print(err)
                     continue
@@ -152,9 +152,9 @@ def import_geojson(
 
         for t in tags:
             if t:  # In case of null value
-                feature.tags.add(t[0:99])
+                feature.tags.add(t[0:99])  # ty: ignore[unresolved-attribute]  # feature set in branches above
 
-        feature.save()
+        feature.save()  # ty: ignore[unresolved-attribute]  # feature set in branches above
 
         # Add the tags to the correct TagList
         # First, group them
@@ -169,13 +169,13 @@ def import_geojson(
                     grouped_tags[group[0]] = [value]
 
         # Get the actual tag instances as a list
-        feature_tags = feature.tags.all()
+        feature_tags = feature.tags.all()  # ty: ignore[unresolved-attribute]  # feature set in branches above
 
         # Then iterate over them, adding them to the correct TagList object
         for ft in feature_tags:
             for group, tags in grouped_tags.items():
                 if ft.name in tags:
-                    tl = TagList.objects.get(name=group)
+                    tl = TagList.objects.get(name=group)  # ty: ignore[unresolved-attribute]  # Django dynamic manager
                     tl.tags.add(ft)
                     tl.save()
 

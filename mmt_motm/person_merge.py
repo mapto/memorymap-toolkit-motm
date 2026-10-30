@@ -62,8 +62,8 @@ def _merge_person_fields(canonical: Person, duplicate: Person) -> list[str]:
 
 
 def _merge_translations(canonical: Person, duplicate: Person) -> None:
-    for source in duplicate.translations.all():
-        target, created = canonical.translations.get_or_create(
+    for source in duplicate.translations.all():  # ty: ignore[unresolved-attribute]  # parler translations manager
+        target, created = canonical.translations.get_or_create(  # ty: ignore[unresolved-attribute]  # parler translations manager
             language_code=source.language_code,
             defaults={"description": source.description},
         )
@@ -73,7 +73,7 @@ def _merge_translations(canonical: Person, duplicate: Person) -> None:
 
 
 def _merge_relationships(canonical: Person, duplicate: Person) -> None:
-    relationships = Relationship.objects.select_for_update().filter(
+    relationships = Relationship.objects.select_for_update().filter(  # ty: ignore[unresolved-attribute]  # Django dynamic manager
         Q(person_from=duplicate) | Q(person_to=duplicate)
     )
     for relationship in relationships:
@@ -92,7 +92,7 @@ def _merge_relationships(canonical: Person, duplicate: Person) -> None:
             continue
 
         match = (
-            Relationship.objects.filter(
+            Relationship.objects.filter(  # ty: ignore[unresolved-attribute]  # Django dynamic manager
                 relationship_type_id=relationship.relationship_type_id,
                 timespan_id=relationship.timespan_id,
                 person_from_id=person_from_id,

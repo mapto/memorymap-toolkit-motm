@@ -17,9 +17,10 @@ filesystem. Malformed parent links, cycles, and unreachable nodes raise
 from __future__ import annotations
 
 from typing import Sequence
-from taxonomy import ROOT_KEY, Taxonomy, TaxonomyOccurrence, _extract_key, _label_key
+
 from person_taxonomy.keys import person_taxonomy_key
 from person_taxonomy.model import PersonTaxonomyError
+from taxonomy import ROOT_KEY, Taxonomy, TaxonomyOccurrence, _extract_key, _label_key
 
 
 def _occurrences_for(taxonomy: Taxonomy) -> list[TaxonomyOccurrence]:
@@ -40,29 +41,16 @@ def _occurrences_for(taxonomy: Taxonomy) -> list[TaxonomyOccurrence]:
     for node in taxonomy.concept_nodes():
         parent_index = indexes_by_key.get(node.parent_key)
         if node.parent_key is not None and parent_index is None:
-            raise PersonTaxonomyError(
-                f"Could not reconstruct the parent for taxonomy node {node.label!r}"
-            )
-        path = (
-            (node.label,)
-            if parent_index is None
-            else occurrences[parent_index].path + (node.label,)
-        )
+            raise PersonTaxonomyError(f"Could not reconstruct the parent for taxonomy node {node.label!r}")
+        path = (node.label,) if parent_index is None else occurrences[parent_index].path + (node.label,)
         occurrences.append(
-            TaxonomyOccurrence(
-                label=node.label,
-                parent_index=parent_index,
-                top_level=node.top_level,
-                path=path,
-            )
+            TaxonomyOccurrence(label=node.label, parent_index=parent_index, top_level=node.top_level, path=path)
         )
         indexes_by_key[node.key] = len(occurrences) - 1
     return occurrences
 
 
-def _hierarchy_from_occurrences(
-    occurrences: Sequence[TaxonomyOccurrence],
-) -> dict[str, list[str]]:
+def _hierarchy_from_occurrences(occurrences: Sequence[TaxonomyOccurrence]) -> dict[str, list[str]]:
     """Rebuild the label-keyed hierarchy that ``Taxonomy`` expects.
 
     The result maps ``ROOT_KEY`` to the top-level labels and every label to its
@@ -82,9 +70,7 @@ def _hierarchy_from_occurrences(
     return hierarchy
 
 
-def _parent_first_occurrences(
-    occurrences: Sequence[TaxonomyOccurrence],
-) -> list[TaxonomyOccurrence]:
+def _parent_first_occurrences(occurrences: Sequence[TaxonomyOccurrence]) -> list[TaxonomyOccurrence]:
     """Reindex occurrences so each parent precedes its children.
 
     Augmentation can move an existing person under a family branch that was
@@ -102,9 +88,7 @@ def _parent_first_occurrences(
             roots.append(index)
             continue
         if not 0 <= occurrence.parent_index < len(occurrences):
-            raise PersonTaxonomyError(
-                f"Taxonomy node {occurrence.label!r} has an invalid parent index"
-            )
+            raise PersonTaxonomyError(f"Taxonomy node {occurrence.label!r} has an invalid parent index")
         children.setdefault(occurrence.parent_index, []).append(index)
 
     ordered: list[TaxonomyOccurrence] = []
@@ -121,9 +105,7 @@ def _parent_first_occurrences(
         if index in visiting:
             raise PersonTaxonomyError("Personae taxonomy contains a parent cycle")
         if index in new_indexes:
-            raise PersonTaxonomyError(
-                f"Taxonomy occurrence {occurrences[index].label!r} has multiple paths"
-            )
+            raise PersonTaxonomyError(f"Taxonomy occurrence {occurrences[index].label!r} has multiple paths")
         visiting.add(index)
         occurrence = occurrences[index]
         if occurrence.parent_index is None:
@@ -133,20 +115,13 @@ def _parent_first_occurrences(
         else:
             parent_index = new_indexes.get(occurrence.parent_index)
             if parent_index is None:
-                raise PersonTaxonomyError(
-                    f"Could not reindex parent for taxonomy node {occurrence.label!r}"
-                )
+                raise PersonTaxonomyError(f"Could not reindex parent for taxonomy node {occurrence.label!r}")
             parent = ordered[parent_index]
             top_level = parent.top_level
             path = parent.path + (occurrence.label,)
         new_indexes[index] = len(ordered)
         ordered.append(
-            TaxonomyOccurrence(
-                label=occurrence.label,
-                parent_index=parent_index,
-                top_level=top_level,
-                path=path,
-            )
+            TaxonomyOccurrence(label=occurrence.label, parent_index=parent_index, top_level=top_level, path=path)
         )
         for child_index in children.get(index, []):
             visit(child_index)
@@ -155,9 +130,7 @@ def _parent_first_occurrences(
     for root_index in roots:
         visit(root_index)
     if len(ordered) != len(occurrences):
-        raise PersonTaxonomyError(
-            "Personae taxonomy contains an unreachable occurrence or parent cycle"
-        )
+        raise PersonTaxonomyError("Personae taxonomy contains an unreachable occurrence or parent cycle")
     return ordered
 
 

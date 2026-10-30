@@ -30,7 +30,37 @@ dependencies = [
     "tqdm>=4.67.3",
     "ty>=0.0.95",
     "Unidecode>=1.3.8",
+    "loguru>=0.7.3",
 ]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.isort]
+split-on-trailing-comma=false
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.basedpyright]
+reportUnusedCallResult = "none"
+reportImplicitStringConcatenation = "none"
+reportAny = "none"  # specifically for yaml.safe_load and without wanting to introduce basedpyright-specific ignores in the code
+
+[tool.ty.environment]
+root = ["."]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

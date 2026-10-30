@@ -21,11 +21,12 @@ Both calls need an authenticated API session, which the notebook creates with
 from __future__ import annotations
 
 from pathlib import Path
+
 from api_client import BASE_URL, SESSION
-from metadati.people import get_or_create_person
 from metadati.interviews import create_interview
+from metadati.people import get_or_create_person
+from metadati.places import _maybe_update_person_place, get_or_create_location
 from metadati.relationships import create_relationship
-from metadati.places import get_or_create_location, _maybe_update_person_place
 from metadati.sheets import read_person_record
 
 
@@ -43,10 +44,7 @@ def import_record(record, source_workbook=None):
     resolved, and then no other step runs. Conflicting birth places or lifespans
     raise ``ValueError``, and an interview write error raises ``RuntimeError``.
     """
-    person_id = get_or_create_person(
-        record["person"],
-        identifier=record.get("identifier"),
-    )
+    person_id = get_or_create_person(record["person"], identifier=record.get("identifier"))
     if not person_id:
         print("Skipped: invalid person")
         return None
@@ -55,12 +53,7 @@ def import_record(record, source_workbook=None):
     birth_place = record.get("birth_place", {})
     location_id = get_or_create_location(birth_place)
     if location_id:
-        _maybe_update_person_place(
-            person_id,
-            "birth_place",
-            location_id,
-            birth_place.get("name"),
-        )
+        _maybe_update_person_place(person_id, "birth_place", location_id, birth_place.get("name"))
 
     # Interviews
     for interview_data in record.get("interviews", []):

@@ -26,7 +26,7 @@ def index(request):
     """Base map"""
 
     themes = Theme.objects.all()
-    tag_lists = TagList.objects.filter(published=True).order_by("order")
+    tag_lists = TagList.objects.filter(published=True).order_by("order")  # ty: ignore[unresolved-attribute]  # Django dynamic manager
 
     bounds = None
 
@@ -45,7 +45,7 @@ def index(request):
     from django.db.models import Min, Max
     from mmt_motm.models import Timespan
 
-    yr = Timespan.objects.aggregate(min_yr=Min("start__year"), max_yr=Max("end__year"))
+    yr = Timespan.objects.aggregate(min_yr=Min("start__year"), max_yr=Max("end__year"))  # ty: ignore[unresolved-attribute]  # Django dynamic manager
     year_min = yr["min_yr"] or 1900
     year_max = yr["max_yr"] or 2000
 
@@ -347,7 +347,7 @@ def style_json(request):
 
     r = requests.get(style_url, params=params)
 
-    if r.status_code == requests.codes.ok:
+    if r.status_code == requests.codes.ok:  # ty: ignore[unresolved-attribute]  # requests codes LookupDict
         style = r.json()
 
         for layer in MapLayer.objects.all().order_by("order"):

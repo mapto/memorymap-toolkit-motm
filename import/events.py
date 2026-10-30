@@ -26,15 +26,9 @@ import regex as re
 # import re
 from fuzzywuzzy import fuzz
 
-from taxonomy import parse_mmd_taxonomy  # noqa: F401
-from api_client import (
-    api_post,
-    get_or_create_concept,
-    get_or_create_timespan,
-    get_or_create_url,
-    get_person_id,
-)
+from api_client import api_post, get_or_create_concept, get_or_create_timespan, get_or_create_url, get_person_id
 from locations import get_or_create_location
+from taxonomy import parse_mmd_taxonomy  # noqa: F401
 from timespan import parse_date
 from utils import clean_str, extract_url_map
 
@@ -150,20 +144,10 @@ def prepare_event_data(row):
 
     place_detail = clean_str(row.get("place_detail", ""))
     location_name = f"{place_name} ({place_detail})" if place_detail else place_name
-    return {
-        "event_label": event_label,
-        "place_name": place_name,
-        "location_name": location_name,
-    }
+    return {"event_label": event_label, "place_name": place_name, "location_name": location_name}
 
 
-def create_event_locations(
-    row,
-    event_data,
-    locations_db=None,
-    start_location=None,
-    location_concept_resolver=None,
-):
+def create_event_locations(row, event_data, locations_db=None, start_location=None, location_concept_resolver=None):
     """Create the end and optional start locations for an event.
 
     The end location is ``event_data["location_name"]``, which includes any
@@ -213,20 +197,12 @@ def create_event_timespan(row):
     end_iso = parse_date(clean_str(row.get("date_end", "")))
     timespan_id = None
     if start_iso or end_iso:
-        timespan_id = get_or_create_timespan(
-            start_iso,
-            end_iso,
-            certainty=date_certainty or None,
-        )
+        timespan_id = get_or_create_timespan(start_iso, end_iso, certainty=date_certainty or None)
     return timespan_id, date_certainty
 
 
 def resolve_event_concepts(
-    row,
-    protagonist=None,
-    concept_resolver=None,
-    time_concept_resolver=None,
-    person_concept_resolver=None,
+    row, protagonist=None, concept_resolver=None, time_concept_resolver=None, person_concept_resolver=None
 ):
     """Resolve the row's categories, date label, and protagonist to concept IDs.
 
@@ -244,9 +220,7 @@ def resolve_event_concepts(
             categories.append(value)
 
     resolver = concept_resolver or get_or_create_concept
-    concept_ids = [
-        concept_id for concept_id in (resolver(c) for c in categories) if concept_id
-    ]
+    concept_ids = [concept_id for concept_id in (resolver(c) for c in categories) if concept_id]
     if time_concept_resolver:
         time_concept_id = time_concept_resolver(clean_str(row.get("date_label", "")))
         if time_concept_id and time_concept_id not in concept_ids:
@@ -280,15 +254,7 @@ def resolve_event_urls(external_links):
 
 
 def build_event_payload(
-    event_data,
-    lifecycle,
-    date_certainty,
-    timespan_id,
-    location_id,
-    start_location_id,
-    person_id,
-    concept_ids,
-    url_ids,
+    event_data, lifecycle, date_certainty, timespan_id, location_id, start_location_id, person_id, concept_ids, url_ids
 ):
     """Build the JSON body for a ``POST`` to ``events`` from resolved parts.
 
@@ -373,17 +339,13 @@ def create_event_from_row(
         location_concept_resolver=location_concept_resolver,
     )
     print(f"End location: [{location_id}] {event_data['location_name']}")
-    print(
-        f"Start location: [{start_location_id}] {clean_str(start_location) if start_location else ''}"
-    )
+    print(f"Start location: [{start_location_id}] {clean_str(start_location) if start_location else ''}")
 
     timespan_id, date_certainty = create_event_timespan(row)
     print(f"Timespan: [{timespan_id}]")
 
     # Classify the life-journey stage
-    lifecycle = classify_lifecycle(
-        row.get("place_category"), row.get("event_type"), event_data["event_label"]
-    )
+    lifecycle = classify_lifecycle(row.get("place_category"), row.get("event_type"), event_data["event_label"])
     print(f"Lifecycle: {lifecycle}")
 
     concept_ids = resolve_event_concepts(

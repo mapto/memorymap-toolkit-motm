@@ -25,23 +25,19 @@ why the validate step runs first.
 from __future__ import annotations
 
 from typing import Any, Mapping
+
 from api_client import api_get, api_patch, get_or_create_timespan, get_person_id
 from locations import get_or_create_location
+from person_biography.model import PersonBiographyConflictError, PersonBiographyError
+from person_biography.places import _location_name, place_names_equivalent
+from person_biography.plan import _plan_values
+from person_biography.spans import _span_intersection, _span_label, _stored_date_span
 from timespan import Timespan
 from utils import clean_str
-from person_biography.model import PersonBiographyError, PersonBiographyConflictError
-from person_biography.spans import _span_intersection, _span_label, _stored_date_span
-from person_biography.places import place_names_equivalent, _location_name
-from person_biography.plan import _plan_values
 
 
 def _choose_date(
-    current_value: Any,
-    incoming_span: Timespan | None,
-    metadata_span: Timespan | None,
-    *,
-    person_name: str,
-    kind: str,
+    current_value: Any, incoming_span: Timespan | None, metadata_span: Timespan | None, *, person_name: str, kind: str
 ) -> str | None:
     """Return the date to keep or store for one Person birth or death field.
 
@@ -95,12 +91,7 @@ def _choose_date(
     )
 
 
-def import_person_biographies(
-    plan,
-    *,
-    locations_db=None,
-    location_concept_resolver=None,
-) -> list[int]:
+def import_person_biographies(plan, *, locations_db=None, location_concept_resolver=None) -> list[int]:
     """Write each planned biography to its Person and return the Person IDs.
 
     This is the apply step, and it writes to the API. For each biography,
@@ -136,9 +127,7 @@ def import_person_biographies(
             continue
         person = api_get(f"persons/{person_id}")
         if not isinstance(person, Mapping):
-            raise PersonBiographyError(
-                f"Could not refresh Person {person_id} for {biography.person_name!r}"
-            )
+            raise PersonBiographyError(f"Could not refresh Person {person_id} for {biography.person_name!r}")
 
         current_timespan = {}
         timespan_id = person.get("lifespan")
@@ -163,13 +152,10 @@ def import_person_biographies(
         )
         patch = {}
         if birth_value or death_value:
-            if birth_value != clean_str(
-                current_timespan.get("start")
-            ) or death_value != clean_str(current_timespan.get("end")):
-                new_timespan_id = get_or_create_timespan(
-                    start=birth_value,
-                    end=death_value,
-                )
+            if birth_value != clean_str(current_timespan.get("start")) or death_value != clean_str(
+                current_timespan.get("end")
+            ):
+                new_timespan_id = get_or_create_timespan(start=birth_value, end=death_value)
                 if new_timespan_id and new_timespan_id != timespan_id:
                     patch["lifespan"] = new_timespan_id
 
@@ -191,14 +177,8 @@ def import_person_biographies(
                     )
                 continue
 
-            concept_id = (
-                location_concept_resolver(place) if location_concept_resolver else None
-            )
-            location_id = get_or_create_location(
-                place,
-                locations_db=locations_db,
-                concept_id=concept_id,
-            )
+            concept_id = location_concept_resolver(place) if location_concept_resolver else None
+            location_id = get_or_create_location(place, locations_db=locations_db, concept_id=concept_id)
             if location_id:
                 patch[field_name] = location_id
 

@@ -332,8 +332,8 @@ class RelationshipType(TranslatableModel):
     )
     original_label = models.CharField(max_length=100, blank=True)
 
-    def __str__(self):
-        return self.name
+    def __str__(self) -> str:
+        return str(self.name)  # ty: ignore[unresolved-attribute]  # parler translated field
 
 
 # This class contains all Relationship among People
@@ -483,7 +483,7 @@ class Extraction(TranslatableModel):
     @property
     def language_label(self):
         """Return a human-readable language name for the ISO code."""
-        return language_name(self.language)
+        return language_name(str(self.language or ""))
 
 
 class Concept(TranslatableModel):
@@ -499,8 +499,8 @@ class Concept(TranslatableModel):
         related_name="children",
     )
 
-    def __str__(self):
-        return f"Concept {self.label}"
+    def __str__(self) -> str:
+        return f"Concept {self.label}"  # ty: ignore[unresolved-attribute]  # parler translated field
 
     @property
     def localized_label(self):
@@ -509,6 +509,6 @@ class Concept(TranslatableModel):
     def get_root(self):
         """Walk up the parent chain to find the root category."""
         node = self
-        while node.parent_id:
-            node = node.parent
+        while node.parent_id:  # ty: ignore[unresolved-attribute]  # self-FK attribute
+            node = node.parent  # ty: ignore[unresolved-attribute]  # self-FK attribute
         return node

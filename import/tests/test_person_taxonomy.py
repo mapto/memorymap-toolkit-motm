@@ -24,12 +24,7 @@ from taxonomy_import import import_taxonomy
 
 
 def _write_metadata(
-    path,
-    *,
-    given_name="Josef",
-    family_name="Stern",
-    relative_given_name="Johanna",
-    relative_family_name="Kaminka",
+    path, *, given_name="Josef", family_name="Stern", relative_given_name="Johanna", relative_family_name="Kaminka"
 ):
     workbook = Workbook()
     person_sheet = workbook.active
@@ -42,9 +37,7 @@ def _write_metadata(
     family_sheet.append(["Family header"])
     family_sheet.append(["Column header"])
     family_sheet.append(["Template row"])
-    family_sheet.append(
-        [1, "Mutter", relative_given_name, relative_family_name, None, None, None]
-    )
+    family_sheet.append([1, "Mutter", relative_given_name, relative_family_name, None, None, None])
     workbook.save(path)
 
 
@@ -52,19 +45,11 @@ def test_person_synonym_mapping_covers_current_source_workbooks():
     synonyms = load_person_taxonomy_synonyms()
     metadata_by_chronotopi = synonyms.metadata_by_chronotopi
 
-    assert metadata_by_chronotopi["chronotopoi_alsberg_reviewed.xlsx"] == (
-        "metadati_Alsberg.xlsx"
-    )
+    assert metadata_by_chronotopi["chronotopoi_alsberg_reviewed.xlsx"] == ("metadati_Alsberg.xlsx")
     assert metadata_by_chronotopi["chronotopoi_GILEAD.xlsx"] == "metadati_gilead.xlsx"
-    assert metadata_by_chronotopi["chronotopoi_josef_stern_familie_v4a.xlsx"] == (
-        "metadati_josef_stern_v4.xlsx"
-    )
-    assert synonyms.aliases[person_taxonomy_key("Johanna Stern")] == (
-        "Kaminka, Johanna"
-    )
-    assert synonyms.aliases[person_taxonomy_key("Claire Stern")] == (
-        "Thalheimer, Claire"
-    )
+    assert metadata_by_chronotopi["chronotopoi_josef_stern_familie_v4a.xlsx"] == ("metadati_josef_stern_v4.xlsx")
+    assert synonyms.aliases[person_taxonomy_key("Johanna Stern")] == ("Kaminka, Johanna")
+    assert synonyms.aliases[person_taxonomy_key("Claire Stern")] == ("Thalheimer, Claire")
     assert person_taxonomy_alias("Kaminka, Johanna") == "Kaminka, Johanna"
     assert person_taxonomy_alias("Johanna Kaminka") == "Kaminka, Johanna"
 
@@ -77,38 +62,16 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
-                "aliases": {
-                    "Josef Stern": "Stern, Josef",
-                    "Johanna Stern": "Kaminka, Johanna",
-                },
+                "metadata_by_chronotopi": {"chronotopi_stern.xlsx": "metadati_stern.xlsx"},
+                "aliases": {"Josef Stern": "Stern, Josef", "Johanna Stern": "Kaminka, Johanna"},
             }
         ),
         encoding="utf-8",
     )
-    taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Burgheim, Hedwig"],
-            "Burgheim, Hedwig": [],
-        }
-    )
-    overview = {
-        str(tmp_path / "chronotopi_stern.xlsx"): [
-            "Josef Stern",
-            "Johanna Stern",
-            "_Vokabular",
-        ]
-    }
+    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": ["Burgheim, Hedwig"], "Burgheim, Hedwig": []})
+    overview = {str(tmp_path / "chronotopi_stern.xlsx"): ["Josef Stern", "Johanna Stern", "_Vokabular"]}
 
-    augmentation = augment_personae_taxonomy(
-        taxonomy,
-        overview,
-        data_root=data_root,
-        synonyms_path=synonyms_path,
-    )
+    augmentation = augment_personae_taxonomy(taxonomy, overview, data_root=data_root, synonyms_path=synonyms_path)
     aliases = augmentation.aliases
     nodes = augmentation.taxonomy.concept_nodes()
     family = next(node for node in nodes if node.label == "Stern")
@@ -122,28 +85,16 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
     assert aliases[person_taxonomy_key("Hedwig Burgheim")] == "Burgheim, Hedwig"
 
     next_id = iter(range(1, 1000))
-    imported = import_taxonomy(
-        augmentation.taxonomy,
-        lambda label, **kwargs: next(next_id),
-        person_aliases=aliases,
-    )
-    assert imported.resolve_person("Josef Stern") == imported.resolve_person(
-        "Stern, Josef"
-    )
-    assert imported.resolve_person("Johanna Stern") == imported.resolve_person(
-        "Kaminka, Johanna"
-    )
+    imported = import_taxonomy(augmentation.taxonomy, lambda label, **kwargs: next(next_id), person_aliases=aliases)
+    assert imported.resolve_person("Josef Stern") == imported.resolve_person("Stern, Josef")
+    assert imported.resolve_person("Johanna Stern") == imported.resolve_person("Kaminka, Johanna")
 
 
 def test_missing_metadata_association_fails_before_taxonomy_import(tmp_path):
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
 
     try:
-        augment_personae_taxonomy(
-            taxonomy,
-            {"chronotopi_unmapped.xlsx": ["Someone Example"]},
-            data_root=tmp_path,
-        )
+        augment_personae_taxonomy(taxonomy, {"chronotopi_unmapped.xlsx": ["Someone Example"]}, data_root=tmp_path)
     except ValueError as exc:
         assert "No metadata workbook is configured" in str(exc)
     else:
@@ -158,27 +109,16 @@ def test_existing_personae_leaf_is_nested_under_its_metadata_surname(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
+                "metadata_by_chronotopi": {"chronotopi_stern.xlsx": "metadati_stern.xlsx"},
                 "aliases": {"Josef Stern": "Stern, Josef"},
             }
         ),
         encoding="utf-8",
     )
-    taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern, Josef"],
-            "Stern, Josef": [],
-        }
-    )
+    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": ["Stern, Josef"], "Stern, Josef": []})
 
     augmentation = augment_personae_taxonomy(
-        taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
-        data_root=data_root,
-        synonyms_path=synonyms_path,
+        taxonomy, {"chronotopi_stern.xlsx": ["Josef Stern"]}, data_root=data_root, synonyms_path=synonyms_path
     )
     nodes = augmentation.taxonomy.concept_nodes()
     family = next(node for node in nodes if node.label == "Stern")
@@ -195,13 +135,8 @@ def test_partial_overview_ignores_unreferenced_alias_targets(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
-                "aliases": {
-                    "Josef Stern": "Stern, Josef",
-                    "Unselected Person": "Missing Canonical Person",
-                },
+                "metadata_by_chronotopi": {"chronotopi_stern.xlsx": "metadati_stern.xlsx"},
+                "aliases": {"Josef Stern": "Stern, Josef", "Unselected Person": "Missing Canonical Person"},
             }
         ),
         encoding="utf-8",
@@ -209,15 +144,10 @@ def test_partial_overview_ignores_unreferenced_alias_targets(tmp_path):
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
 
     augmentation = augment_personae_taxonomy(
-        taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
-        data_root=data_root,
-        synonyms_path=synonyms_path,
+        taxonomy, {"chronotopi_stern.xlsx": ["Josef Stern"]}, data_root=data_root, synonyms_path=synonyms_path
     )
 
-    assert "missing canonical person" not in {
-        node.label.casefold() for node in augmentation.taxonomy.concept_nodes()
-    }
+    assert "missing canonical person" not in {node.label.casefold() for node in augmentation.taxonomy.concept_nodes()}
     assert augmentation.aliases[person_taxonomy_key("Josef Stern")] == "Stern, Josef"
 
 
@@ -256,12 +186,7 @@ def test_people_are_grouped_by_source_file_not_name_spelling(tmp_path):
         "chronotopi_stern.xlsx": ["Josef Stern", "Johanna Stern"],
     }
 
-    augmentation = augment_personae_taxonomy(
-        taxonomy,
-        overview,
-        data_root=data_root,
-        synonyms_path=synonyms_path,
-    )
+    augmentation = augment_personae_taxonomy(taxonomy, overview, data_root=data_root, synonyms_path=synonyms_path)
     aliases = augmentation.aliases
     nodes = augmentation.taxonomy.concept_nodes()
     by_label = {node.label: node for node in nodes}
@@ -282,27 +207,18 @@ def test_people_are_grouped_by_source_file_not_name_spelling(tmp_path):
             canonical = aliases[person_taxonomy_key(sheet_name)]
             person_node = by_label[canonical]
             assert person_node.parent_key is not None
-            assert nodes_by_key[person_node.parent_key].label == expected_family, (
-                workbook_name,
-                sheet_name,
-            )
+            assert nodes_by_key[person_node.parent_key].label == expected_family, (workbook_name, sheet_name)
 
 
 def test_unnamed_metadata_relatives_do_not_create_placeholder_leaves(tmp_path):
     data_root = tmp_path / "sources"
     data_root.mkdir()
-    _write_metadata(
-        data_root / "metadati_stern.xlsx",
-        relative_given_name="unbekannt",
-        relative_family_name="Guttfeld",
-    )
+    _write_metadata(data_root / "metadati_stern.xlsx", relative_given_name="unbekannt", relative_family_name="Guttfeld")
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
+                "metadata_by_chronotopi": {"chronotopi_stern.xlsx": "metadati_stern.xlsx"},
                 "aliases": {"Josef Stern": "Stern, Josef"},
             }
         ),
@@ -311,10 +227,7 @@ def test_unnamed_metadata_relatives_do_not_create_placeholder_leaves(tmp_path):
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
 
     augmentation = augment_personae_taxonomy(
-        taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
-        data_root=data_root,
-        synonyms_path=synonyms_path,
+        taxonomy, {"chronotopi_stern.xlsx": ["Josef Stern"]}, data_root=data_root, synonyms_path=synonyms_path
     )
     labels = {node.label for node in augmentation.taxonomy.concept_nodes()}
 
@@ -339,19 +252,11 @@ def test_metadata_relative_links_are_scoped_to_their_workbook(tmp_path, monkeypa
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
         json.dumps(
-            {
-                "metadata_relatives": {
-                    "metadati_brodsky.xlsx": {
-                        "Tante 1 (Schwester der Mutter)": "Brodsky, Tante 1",
-                    }
-                }
-            }
+            {"metadata_relatives": {"metadati_brodsky.xlsx": {"Tante 1 (Schwester der Mutter)": "Brodsky, Tante 1"}}}
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(
-        person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path
-    )
+    monkeypatch.setattr(person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path)
     relation = "Tante 1 (Schwester der Mutter)"
 
     assert metadata_relative_name(tmp_path / "metadati_brodsky.xlsx", relation) == (
@@ -364,10 +269,7 @@ def test_metadata_relative_links_are_scoped_to_their_workbook(tmp_path, monkeypa
 def test_metadata_relative_targets_must_be_surname_given_labels(tmp_path):
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
-        json.dumps(
-            {"metadata_relatives": {"metadati_brodsky.xlsx": {"Tante 1": "Tante 1"}}}
-        ),
-        encoding="utf-8",
+        json.dumps({"metadata_relatives": {"metadati_brodsky.xlsx": {"Tante 1": "Tante 1"}}}), encoding="utf-8"
     )
 
     with pytest.raises(PersonTaxonomyError, match="Surname, Given"):
@@ -386,9 +288,7 @@ def test_person_name_parses_surname_given_labels():
 
 def test_loaded_person_synonyms_are_read_only(tmp_path):
     synonyms_path = tmp_path / "person_synonyms.json"
-    synonyms_path.write_text(
-        json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
-    )
+    synonyms_path.write_text(json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8")
 
     synonyms = load_person_taxonomy_synonyms(synonyms_path)
 
@@ -403,16 +303,10 @@ def test_loaded_person_synonyms_are_read_only(tmp_path):
 
 def test_canonical_person_name_returns_none_when_unmapped(tmp_path, monkeypatch):
     synonyms_path = tmp_path / "person_synonyms.json"
-    synonyms_path.write_text(
-        json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
-    )
-    monkeypatch.setattr(
-        person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path
-    )
+    synonyms_path.write_text(json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8")
+    monkeypatch.setattr(person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path)
 
-    assert canonical_person_name("Josef", "Stern") == PersonName(
-        family_name="Stern", given_name="Josef"
-    )
+    assert canonical_person_name("Josef", "Stern") == PersonName(family_name="Stern", given_name="Josef")
     assert canonical_person_name("Nobody", "Unknown") is None
 
 
@@ -422,23 +316,10 @@ def test_hierarchy_from_occurrences_builds_label_keyed_tree():
     from taxonomy import TaxonomyOccurrence
 
     occurrences = [
+        TaxonomyOccurrence(label="Personae", parent_index=None, top_level="Personae", path=("Personae",)),
+        TaxonomyOccurrence(label="Stern", parent_index=0, top_level="Personae", path=("Personae", "Stern")),
         TaxonomyOccurrence(
-            label="Personae",
-            parent_index=None,
-            top_level="Personae",
-            path=("Personae",),
-        ),
-        TaxonomyOccurrence(
-            label="Stern",
-            parent_index=0,
-            top_level="Personae",
-            path=("Personae", "Stern"),
-        ),
-        TaxonomyOccurrence(
-            label="Stern, Josef",
-            parent_index=1,
-            top_level="Personae",
-            path=("Personae", "Stern", "Stern, Josef"),
+            label="Stern, Josef", parent_index=1, top_level="Personae", path=("Personae", "Stern", "Stern, Josef")
         ),
     ]
 
@@ -454,20 +335,9 @@ def test_collective_family_nodes_stay_in_tree_but_are_not_aliases(tmp_path):
     """A Personae node named like 'Stern familie' is kept but never aliased."""
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text("{}", encoding="utf-8")
-    taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern familie"],
-            "Stern familie": [],
-        }
-    )
+    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": ["Stern familie"], "Stern familie": []})
 
-    augmentation = augment_personae_taxonomy(
-        taxonomy,
-        {},
-        data_root=tmp_path,
-        synonyms_path=synonyms_path,
-    )
+    augmentation = augment_personae_taxonomy(taxonomy, {}, data_root=tmp_path, synonyms_path=synonyms_path)
     labels = {node.label for node in augmentation.taxonomy.concept_nodes()}
 
     assert "Stern familie" in labels
@@ -492,10 +362,5 @@ def test_metadata_name_variants_include_previous_names_and_skip_placeholders():
         "previous_given_name": "unbekannt",
     }
 
-    assert _metadata_name_variants(person) == [
-        "Josef Stern",
-        "Stern, Josef",
-        "Josef Sternberg",
-        "Sternberg, Josef",
-    ]
+    assert _metadata_name_variants(person) == ["Josef Stern", "Stern, Josef", "Josef Sternberg", "Sternberg, Josef"]
     assert _metadata_name_variants({"given_name": "Josef", "family_name": "?"}) == []

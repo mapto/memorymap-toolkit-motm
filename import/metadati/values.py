@@ -18,9 +18,9 @@ labels.
 from __future__ import annotations
 
 import re
-from utils import is_empty
-from timespan import parse_timespan
 
+from timespan import parse_timespan
+from utils import is_empty
 
 # ---------------------------------------------------------------------------
 # Utility helpers (metadati-specific)

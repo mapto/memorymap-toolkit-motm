@@ -17,6 +17,7 @@ this module reads or writes the API.
 from __future__ import annotations
 
 from typing import Any, Mapping
+
 from person_taxonomy import person_taxonomy_key
 from utils import clean_str
 
@@ -55,9 +56,7 @@ def _identity_from_name(name: str, aliases: Mapping[str, str]) -> str:
     return person_taxonomy_key(target or cleaned)
 
 
-def _identity_from_person_fields(
-    person: Mapping[str, Any], aliases: Mapping[str, str]
-) -> str | None:
+def _identity_from_person_fields(person: Mapping[str, Any], aliases: Mapping[str, str]) -> str | None:
     """Return the identity key for a Person-shaped record, or None if unnamed.
 
     ``person`` is a metadati person record or an API Person dict, optionally with
@@ -67,20 +66,11 @@ def _identity_from_person_fields(
     family name, current names before previous ones. Returns None when all name
     parts are empty, so the caller can skip unnamed relatives.
     """
-    given_names = [
-        _clean_name(person.get("given_name")),
-        _clean_name(person.get("previous_given_name")),
-    ]
-    family_names = [
-        _clean_name(person.get("family_name")),
-        _clean_name(person.get("previous_family_name")),
-    ]
+    given_names = [_clean_name(person.get("given_name")), _clean_name(person.get("previous_given_name"))]
+    family_names = [_clean_name(person.get("family_name")), _clean_name(person.get("previous_family_name"))]
     for given_name in dict.fromkeys(name for name in given_names if name):
         for family_name in dict.fromkeys(name for name in family_names if name):
-            for variant in (
-                f"{given_name} {family_name}",
-                f"{family_name}, {given_name}",
-            ):
+            for variant in (f"{given_name} {family_name}", f"{family_name}, {given_name}"):
                 target = _alias_target(variant, aliases)
                 if target:
                     return person_taxonomy_key(target)

@@ -16,18 +16,13 @@ HTTP calls go through ``api_client``. The callers are ``importer``,
 from __future__ import annotations
 
 from api_client import api_get, api_patch, api_post
-from utils import is_empty
+from metadati.timespans import _maybe_update_lifespan, get_or_create_timespan
 from person_taxonomy import canonical_person_name, person_taxonomy_alias
-from metadati.timespans import get_or_create_timespan, _maybe_update_lifespan
+from utils import is_empty
 
 _person_cache: dict = {}
 
-PERSON_METADATA_FIELDS = (
-    "education",
-    "occupation_at_emigration",
-    "occupation_at_source",
-    "residence_at_source",
-)
+PERSON_METADATA_FIELDS = ("education", "occupation_at_emigration", "occupation_at_source", "residence_at_source")
 
 
 def get_or_create_person(data, identifier=None):
@@ -52,23 +47,13 @@ def get_or_create_person(data, identifier=None):
         given_name, family_name = source_given_name, source_family_name
     if (given_name, family_name) != (source_given_name, source_family_name):
         data = dict(data)
-        if (
-            not data.get("previous_given_name")
-            and source_given_name
-            and source_given_name != given_name
-        ):
+        if not data.get("previous_given_name") and source_given_name and source_given_name != given_name:
             data["previous_given_name"] = source_given_name
-        if (
-            not data.get("previous_family_name")
-            and source_family_name
-            and source_family_name != family_name
-        ):
+        if not data.get("previous_family_name") and source_family_name and source_family_name != family_name:
             data["previous_family_name"] = source_family_name
         data["given_name"] = given_name
         data["family_name"] = family_name
-    source_name = " ".join(
-        part for part in (source_given_name, source_family_name) if part
-    )
+    source_name = " ".join(part for part in (source_given_name, source_family_name) if part)
     alias_target = person_taxonomy_alias(source_name)
 
     if is_empty(given_name) and is_empty(family_name):
@@ -82,11 +67,7 @@ def get_or_create_person(data, identifier=None):
         clears a stored value. A non-empty value is sent and replaces the stored
         one.
         """
-        payload = {
-            field: data[field]
-            for field in PERSON_METADATA_FIELDS
-            if not is_empty(data.get(field))
-        }
+        payload = {field: data[field] for field in PERSON_METADATA_FIELDS if not is_empty(data.get(field))}
         prosecuted_group = data.get("attributes", {}).get("ns_persecution_group")
         if not is_empty(prosecuted_group):
             payload["description"] = prosecuted_group
@@ -111,13 +92,9 @@ def get_or_create_person(data, identifier=None):
                 patch["given_name"] = given_name or ""
             if existing.get("family_name") != family_name:
                 patch["family_name"] = family_name or ""
-            if data.get("previous_given_name") and not existing.get(
-                "previous_given_name"
-            ):
+            if data.get("previous_given_name") and not existing.get("previous_given_name"):
                 patch["previous_given_name"] = data["previous_given_name"]
-            if data.get("previous_family_name") and not existing.get(
-                "previous_family_name"
-            ):
+            if data.get("previous_family_name") and not existing.get("previous_family_name"):
                 patch["previous_family_name"] = data["previous_family_name"]
         if patch:
             api_patch("persons", existing["id"], patch)
@@ -131,9 +108,7 @@ def get_or_create_person(data, identifier=None):
         existing = api_get(f"persons/{person_id}")
         _maybe_update_lifespan(person_id, data)
         update_existing(existing)
-        _person_cache[(given_name or "").lower(), (family_name or "").lower()] = (
-            person_id
-        )
+        _person_cache[(given_name or "").lower(), (family_name or "").lower()] = person_id
         return person_id
 
     # Match on identifier
@@ -160,16 +135,9 @@ def get_or_create_person(data, identifier=None):
             _maybe_update_lifespan(match["id"], data)
             update_existing(match)
             return match["id"]
-        payload = {
-            "identifier": identifier,
-            "given_name": given_name or "",
-            "family_name": family_name or "",
-        }
+        payload = {"identifier": identifier, "given_name": given_name or "", "family_name": family_name or ""}
         payload.update(metadata_payload())
-        lifespan_id = get_or_create_timespan(
-            start=data.get("birth_date"),
-            end=data.get("death_date"),
-        )
+        lifespan_id = get_or_create_timespan(start=data.get("birth_date"), end=data.get("death_date"))
         if lifespan_id:
             payload["lifespan"] = lifespan_id
         if data.get("gender"):
@@ -197,26 +165,17 @@ def get_or_create_person(data, identifier=None):
     if not is_empty(given_name) and not is_empty(family_name):
         existing = api_get("persons", params={"search": family_name})
         for p in existing:
-            if (
-                p["given_name"].lower() == given_name.lower()
-                and p["family_name"].lower() == family_name.lower()
-            ):
+            if p["given_name"].lower() == given_name.lower() and p["family_name"].lower() == family_name.lower():
                 _person_cache[key] = p["id"]
                 _maybe_update_lifespan(p["id"], data)
                 update_existing(p)
                 return p["id"]
 
-    payload = {
-        "given_name": given_name or "",
-        "family_name": family_name or "",
-    }
+    payload = {"given_name": given_name or "", "family_name": family_name or ""}
     payload.update(metadata_payload())
     if data.get("gender"):
         payload["gender"] = data["gender"]
-    lifespan_id = get_or_create_timespan(
-        start=data.get("birth_date"),
-        end=data.get("death_date"),
-    )
+    lifespan_id = get_or_create_timespan(start=data.get("birth_date"), end=data.get("death_date"))
     if lifespan_id:
         payload["lifespan"] = lifespan_id
     created = api_post("persons", payload)

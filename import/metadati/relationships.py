@@ -16,11 +16,10 @@ person. ``importer.import_record`` calls ``create_relationship`` for each row.
 from __future__ import annotations
 
 from api_client import api_get, api_patch, api_post
-from utils import is_empty
-from person_taxonomy import is_placeholder_name, metadata_relative_name
-from metadati.values import clean_label
 from metadati.people import get_or_create_person
-
+from metadati.values import clean_label
+from person_taxonomy import is_placeholder_name, metadata_relative_name
+from utils import is_empty
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -89,13 +88,7 @@ def get_or_create_relationship_type(label):
         _relationship_type_cache[mapped] = match["id"]
         return match["id"]
 
-    created = api_post(
-        "relationship-types",
-        {
-            "name": mapped,
-            "original_label": label.strip(),
-        },
-    )
+    created = api_post("relationship-types", {"name": mapped, "original_label": label.strip()})
     _relationship_type_cache[mapped] = created["id"]
     return created["id"]
 
@@ -112,14 +105,10 @@ def _is_unnamed_relative(person, family_name):
     if not is_placeholder_name(person.get("given_name")):
         return False
     stored_family = person.get("family_name")
-    return is_placeholder_name(stored_family) or (
-        str(stored_family).strip().casefold() == family_name.casefold()
-    )
+    return is_placeholder_name(stored_family) or (str(stored_family).strip().casefold() == family_name.casefold())
 
 
-def _merge_unnamed_relatives(
-    main_person_id, rel_type_id, canonical_id, given_name, family_name
-):
+def _merge_unnamed_relatives(main_person_id, rel_type_id, canonical_id, given_name, family_name):
     """Merge placeholder duplicates of a linked relative into the canonical person.
 
     Called by ``create_relationship`` only after a reviewed link was found. The
@@ -142,25 +131,17 @@ def _merge_unnamed_relatives(
         ):
             continue
         candidate = api_get(f"persons/{relationship['person_to']}")
-        if candidate.get("identifier") or not _is_unnamed_relative(
-            candidate, family_name
-        ):
+        if candidate.get("identifier") or not _is_unnamed_relative(candidate, family_name):
             continue
         duplicate_ids.append(candidate["id"])
     if not duplicate_ids:
         return
     for duplicate_id in duplicate_ids:
-        api_patch(
-            "persons",
-            duplicate_id,
-            {"given_name": given_name, "family_name": family_name},
-        )
+        api_patch("persons", duplicate_id, {"given_name": given_name, "family_name": family_name})
     api_post(f"persons/{canonical_id}/merge", {"duplicate_ids": duplicate_ids})
 
 
-def create_relationship(
-    main_person_id, data, fallback_family_name, source_workbook=None
-):
+def create_relationship(main_person_id, data, fallback_family_name, source_workbook=None):
     """Create or reuse the Relationship from the main Person to one relative.
 
     ``data`` is one row of the family table, and ``fallback_family_name`` is the
@@ -204,9 +185,7 @@ def create_relationship(
         return None
 
     if linked_name:
-        _merge_unnamed_relatives(
-            main_person_id, rel_type_id, related_id, given_name, family_name
-        )
+        _merge_unnamed_relatives(main_person_id, rel_type_id, related_id, given_name, family_name)
 
     # Check local cache first
     cache_key = (main_person_id, related_id, rel_type_id)

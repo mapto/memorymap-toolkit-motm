@@ -28,12 +28,6 @@ We are unable to offer comprehensive installation for all platforms. However, be
 
 - To use the default map style, you need to sign up for a free account with MapTiler Cloud https://www.maptiler.com/cloud/.
 
-### 0. Inititial Server Setup
-
-Follow the instructions for initial server setup here: https://www.digitalocean.com/community/tutorials/initial-server-setup-with-ubuntu-20-04
-
-Once done, you should have SSH access to your server and have enabled Ubuntu's built-in firewall.
-
 ### 1. Install the Required Packages
 
 ```bash
@@ -44,14 +38,6 @@ sudo apt install python3-pip python3-venv postgresql postgresql-contrib postgis 
 ### 2. Install uv
 
 The Memory Map Toolkit uses [uv](https://docs.astral.sh/uv/) to manage Python and its dependencies.
-
-### 3. Download the Memory Map Toolkit and Install the Required Python Libraries
-```bash
-git clone https://github.com/mapto/memorymap-toolkit-motm.git
-cd memorymap-toolkit
-uv sync --locked
-source .venv/bin/activate
-```
 
 `uv sync` creates the `.venv` virtualenv, downloads Python 3.11 if needed, and installs the exact versions in `uv.lock`. The `python manage.py` commands below assume the virtualenv is active; alternatively, prefix them with `uv run`.
 
@@ -274,8 +260,10 @@ The easiest (and cheapest) way to do this is to use LetsEncrypt and CertBot: fol
 The codebase has full test coverage at Model level. To run the tests:
 
 ```bash
-python manage.py test mmt_map.tests; python manage.py test mmt_pages.tests
+uv run pytest
 ```
+
+The test modules live in the top-level `tests/` directory.
 
 At present there is no test coverage for views, forms, or the front-end.
 

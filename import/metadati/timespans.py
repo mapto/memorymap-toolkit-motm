@@ -18,7 +18,6 @@ from __future__ import annotations
 from api_client import BASE_URL, SESSION, api_get, api_post
 from timespan import parse_timespan
 
-
 # ---------------------------------------------------------------------------
 # Caches
 # ---------------------------------------------------------------------------
@@ -144,18 +143,10 @@ def _maybe_update_lifespan(person_id, data):
         cur_start = ts.get("start")
         cur_end = ts.get("end")
         new_start = _compatible_date_or_existing(
-            cur_start,
-            birth,
-            _data_date_interval(data, "birth", birth),
-            "birth",
-            person_id,
+            cur_start, birth, _data_date_interval(data, "birth", birth), "birth", person_id
         )
         new_end = _compatible_date_or_existing(
-            cur_end,
-            death,
-            _data_date_interval(data, "death", death),
-            "death",
-            person_id,
+            cur_end, death, _data_date_interval(data, "death", death), "death", person_id
         )
         if new_start == cur_start and new_end == cur_end:
             return  # no change

@@ -11,9 +11,7 @@ from locations import LOCATION_TAXONOMY_SYNONYMS_PATH
 
 def test_resolve_coordinates_prefers_chronotopi_direct_coordinates(monkeypatch):
     source = rebuild_locations.SourceLocation(
-        name="Berlin",
-        direct_coordinates=[(52.5, 13.4)],
-        geonames_ids={"2950159"},
+        name="Berlin", direct_coordinates=[(52.5, 13.4)], geonames_ids={"2950159"}
     )
     monkeypatch.setattr(
         rebuild_locations,
@@ -25,12 +23,8 @@ def test_resolve_coordinates_prefers_chronotopi_direct_coordinates(monkeypatch):
         "Berlin",
         {},
         source,
-        own_geocoder=lambda query: (_ for _ in ()).throw(
-            AssertionError("own geocoder must not run")
-        ),
-        nominatim=lambda query: (_ for _ in ()).throw(
-            AssertionError("Nominatim must not run")
-        ),
+        own_geocoder=lambda query: (_ for _ in ()).throw(AssertionError("own geocoder must not run")),
+        nominatim=lambda query: (_ for _ in ()).throw(AssertionError("Nominatim must not run")),
     )
 
     assert coordinates == (52.5, 13.4)
@@ -40,18 +34,10 @@ def test_resolve_coordinates_prefers_chronotopi_direct_coordinates(monkeypatch):
 
 def test_resolve_coordinates_falls_through_to_geonames_then_wikidata(monkeypatch):
     source = rebuild_locations.SourceLocation(name="Berlin", geonames_ids={"2950159"})
-    monkeypatch.setattr(
-        rebuild_locations,
-        "extract_geonames_coordinates",
-        lambda url: {"lat": 52.5, "long": 13.4},
-    )
+    monkeypatch.setattr(rebuild_locations, "extract_geonames_coordinates", lambda url: {"lat": 52.5, "long": 13.4})
 
     coordinates, source_name, _ = rebuild_locations.resolve_coordinates(
-        "Berlin",
-        {},
-        source,
-        own_geocoder=lambda query: None,
-        nominatim=lambda query: None,
+        "Berlin", {}, source, own_geocoder=lambda query: None, nominatim=lambda query: None
     )
 
     assert coordinates == (52.5, 13.4)
@@ -70,9 +56,7 @@ def test_query_override_label_geocodes_with_reviewed_query():
         {},
         None,
         own_geocoder=own_geocoder,
-        nominatim=lambda query: (_ for _ in ()).throw(
-            AssertionError("Nominatim must not run")
-        ),
+        nominatim=lambda query: (_ for _ in ()).throw(AssertionError("Nominatim must not run")),
     )
 
     assert queries == ["Ben Shemen, Israel"]
@@ -87,9 +71,7 @@ def test_resolve_coordinates_uses_own_geocoder_before_nominatim():
         "Unknown",
         {},
         rebuild_locations.SourceLocation(name="Unknown"),
-        own_geocoder=lambda query: (
-            calls.append(("own", query)) or {"lat": 50.6, "long": 8.7}
-        ),
+        own_geocoder=lambda query: calls.append(("own", query)) or {"lat": 50.6, "long": 8.7},
         nominatim=lambda query: calls.append(("nominatim", query)) or None,
     )
 
@@ -100,25 +82,13 @@ def test_resolve_coordinates_uses_own_geocoder_before_nominatim():
 
 def test_wider_region_uses_taxonomy_path_and_context():
     geo_paths = {
-        "deutschland": (
-            "GO – geographischer Ort",
-            "Deutschland",
-        ),
-        "berlin": (
-            "GO – geographischer Ort",
-            "Deutschland",
-            "Berlin",
-        ),
-        "giessen": (
-            "GO – geographischer Ort",
-            "Deutschland",
-            "Gießen",
-        ),
+        "deutschland": ("GO – geographischer Ort", "Deutschland"),
+        "berlin": ("GO – geographischer Ort", "Deutschland", "Berlin"),
+        "giessen": ("GO – geographischer Ort", "Deutschland", "Gießen"),
     }
 
     assert (
-        rebuild_locations.wider_region_for("Berlin", {}, None, geo_paths, {})
-        == "GO – geographischer Ort > Deutschland"
+        rebuild_locations.wider_region_for("Berlin", {}, None, geo_paths, {}) == "GO – geographischer Ort > Deutschland"
     )
     assert (
         rebuild_locations.wider_region_for(
@@ -131,9 +101,7 @@ def test_wider_region_uses_taxonomy_path_and_context():
         == "GO – geographischer Ort > Deutschland > Gießen"
     )
     assert (
-        rebuild_locations.wider_region_for(
-            "Sennfeld (Adelsheim)", {}, None, geo_paths, {}
-        )
+        rebuild_locations.wider_region_for("Sennfeld (Adelsheim)", {}, None, geo_paths, {})
         == "GO – geographischer Ort > Deutschland"
     )
 
@@ -152,9 +120,7 @@ def test_reviewed_taxonomy_synonyms_resolve_to_canonical_labels():
 
 
 def test_chronotopi_sources_skip_every_reviewed_non_location(tmp_path):
-    labels = json.loads(LOCATION_TAXONOMY_SYNONYMS_PATH.read_text(encoding="utf-8"))[
-        "reviewed_unmapped"
-    ]
+    labels = json.loads(LOCATION_TAXONOMY_SYNONYMS_PATH.read_text(encoding="utf-8"))["reviewed_unmapped"]
     workbook = openpyxl.Workbook()
     sheet = workbook.active
     sheet.append(["event_label", "place_name"])
@@ -179,9 +145,9 @@ def test_order_output_headers_places_derived_columns_after_super_region():
 
 
 def test_location_key_merges_address_name_variants():
-    assert rebuild_locations.location_key(
-        "Ghettohaus, Walltorstraße 48"
-    ) == rebuild_locations.location_key("Walltorstraße 48")
+    assert rebuild_locations.location_key("Ghettohaus, Walltorstraße 48") == rebuild_locations.location_key(
+        "Walltorstraße 48"
+    )
 
 
 def test_read_metadata_sources_collects_birth_place_evidence(monkeypatch, tmp_path):
@@ -208,9 +174,7 @@ def test_read_metadata_sources_collects_birth_place_evidence(monkeypatch, tmp_pa
     assert source.direct_coordinates == [(48.2, 16.3)]
     assert source.wikidata_ids == {"Q174"}
     assert source.details == {"Österreich"}
-    assert rebuild_locations.location_key(
-        "Marktplatz 11, Giessen"
-    ) == rebuild_locations.location_key("Marktplatz 11")
+    assert rebuild_locations.location_key("Marktplatz 11, Giessen") == rebuild_locations.location_key("Marktplatz 11")
 
 
 def test_rebuild_preserves_columns_and_adds_provenance_columns(tmp_path, monkeypatch):
@@ -225,17 +189,11 @@ def test_rebuild_preserves_columns_and_adds_provenance_columns(tmp_path, monkeyp
     monkeypatch.setattr(
         rebuild_locations,
         "read_chronotopi_sources",
-        lambda root: {
-            "berlin": rebuild_locations.SourceLocation(
-                name="Berlin", direct_coordinates=[(52.5, 13.4)]
-            )
-        },
+        lambda root: {"berlin": rebuild_locations.SourceLocation(name="Berlin", direct_coordinates=[(52.5, 13.4)])},
     )
     monkeypatch.setattr(rebuild_locations, "read_metadata_sources", lambda root: {})
     monkeypatch.setattr(
-        rebuild_locations,
-        "load_taxonomy",
-        lambda path: type("TaxonomyStub", (), {"occurrences": ()})(),
+        rebuild_locations, "load_taxonomy", lambda path: type("TaxonomyStub", (), {"occurrences": ()})()
     )
 
     result = rebuild_locations.rebuild_workbook(

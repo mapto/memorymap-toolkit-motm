@@ -43,6 +43,28 @@ dependencies = [
 # Application, not a library: install dependencies only, do not build the project.
 package = false
 
+[tool.ruff]
+# import/ has its own environment and is validated separately.
+extend-exclude = ["import"]
+
 [tool.ruff.lint.per-file-ignores]
 # Django settings modules compose configuration via star imports by design.
 "memorymap_toolkit/settings/*.py" = ["F403", "F405"]
+
+[tool.ty.src]
+# import/ has its own environment and is validated separately.
+exclude = ["import"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "memorymap_toolkit.settings.local"
+python_files = ["test_*.py", "*_test.py", "tests.py"]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest==9.0.3",
+    "pytest-django==4.14.0",
+    "ruff==0.15.12",
+    "ty==0.0.95",
+]

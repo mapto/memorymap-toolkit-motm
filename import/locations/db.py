@@ -16,15 +16,13 @@ sheet is read and written.
 
 import logging
 import os
-import openpyxl
 from pathlib import Path
-from utils import extract_id_from_url, is_empty
+
+import openpyxl
+
+from locations.geo import _coordinate_pair, extract_geonames_id, resolve_location_coordinates
 from locations.names import normalize_location
-from locations.geo import (
-    _coordinate_pair,
-    extract_geonames_id,
-    resolve_location_coordinates,
-)
+from utils import extract_id_from_url, is_empty
 
 logger = logging.getLogger(__name__)
 
@@ -73,10 +71,7 @@ def load_locations_db(xlsx_path=None, *, enrich_coordinates=True, save_enriched=
     wb = openpyxl.load_workbook(xlsx_path)
     ws = wb.active
     assert ws is not None
-    headers = {
-        str(ws.cell(1, column).value or "").strip(): column
-        for column in range(1, ws.max_column + 1)
-    }
+    headers = {str(ws.cell(1, column).value or "").strip(): column for column in range(1, ws.max_column + 1)}
 
     def cell(row, field, default=""):
         column = headers.get(field)
@@ -117,12 +112,8 @@ def load_locations_db(xlsx_path=None, *, enrich_coordinates=True, save_enriched=
             "coordinate_source": str(cell(r, "coordinate_source") or "").strip(),
             "wikidata_id": extract_id_from_url(wikidata_url),
             "geonames_id": extract_geonames_id(geonames_url),
-            "wikidata_url": wikidata_url
-            if wikidata_url and wikidata_url != "nan"
-            else "",
-            "geonames_url": geonames_url
-            if geonames_url and geonames_url != "nan"
-            else "",
+            "wikidata_url": wikidata_url if wikidata_url and wikidata_url != "nan" else "",
+            "geonames_url": geonames_url if geonames_url and geonames_url != "nan" else "",
             "extra_url": extra_urls_after_geonames(r),
         }
     if enrich_coordinates:
@@ -131,9 +122,7 @@ def load_locations_db(xlsx_path=None, *, enrich_coordinates=True, save_enriched=
             before = _coordinate_pair(entry)
             # Coordinates in the workbook are the trusted local cache. Do not
             # query external providers when both cached values are present.
-            after = (
-                before if before is not None else resolve_location_coordinates(entry)
-            )
+            after = before if before is not None else resolve_location_coordinates(entry)
             if after is not None and after != before:
                 changed = True
         if changed and save_enriched:
@@ -159,11 +148,7 @@ def _extra_url_mapping(value):
             if str(header).strip() and not is_empty(url)
         }
     if isinstance(value, (list, tuple)):
-        return {
-            f"extra_url_{index + 1}": str(url).strip()
-            for index, url in enumerate(value)
-            if not is_empty(url)
-        }
+        return {f"extra_url_{index + 1}": str(url).strip() for index, url in enumerate(value) if not is_empty(url)}
     if not is_empty(value):
         # Preserve legacy scalar callers without coupling it to a particular host.
         return {"extra_url": str(value).strip()}
@@ -199,10 +184,7 @@ def save_locations_db(xlsx_path=None):
         wb = openpyxl.load_workbook(xlsx_path)
         ws = wb.active
         assert ws is not None
-        headers = {
-            str(ws.cell(1, column).value or "").strip(): column
-            for column in range(1, ws.max_column + 1)
-        }
+        headers = {str(ws.cell(1, column).value or "").strip(): column for column in range(1, ws.max_column + 1)}
         fields = {
             "location": "name",
             "lat": "lat",
@@ -290,9 +272,7 @@ def save_locations_db(xlsx_path=None):
             ws.append([values.get(header, "") for header in output_headers])
             added += 1
     wb.save(xlsx_path)
-    print(
-        f"  Saved locations.xlsx: {added} new rows added, {len(_locations_db)} total in db"
-    )
+    print(f"  Saved locations.xlsx: {added} new rows added, {len(_locations_db)} total in db")
 
 
 def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
@@ -310,36 +290,20 @@ def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
     name = str(name).strip()
     key = normalize_location(name)
     if key in _locations_db:
-        if (
-            wikidata_qid
-            and wikidata_qid not in ("", "nan")
-            and not _locations_db[key].get("wikidata_id")
-        ):
+        if wikidata_qid and wikidata_qid not in ("", "nan") and not _locations_db[key].get("wikidata_id"):
             _locations_db[key]["wikidata_id"] = wikidata_qid
-            _locations_db[key]["wikidata_url"] = (
-                f"https://www.wikidata.org/wiki/{wikidata_qid}"
-            )
-        if (
-            geonames_id
-            and geonames_id not in ("", "nan")
-            and not _locations_db[key].get("geonames_id")
-        ):
+            _locations_db[key]["wikidata_url"] = f"https://www.wikidata.org/wiki/{wikidata_qid}"
+        if geonames_id and geonames_id not in ("", "nan") and not _locations_db[key].get("geonames_id"):
             _locations_db[key]["geonames_id"] = geonames_id
-            _locations_db[key]["geonames_url"] = (
-                f"https://www.geonames.org/{geonames_id}"
-            )
+            _locations_db[key]["geonames_url"] = f"https://www.geonames.org/{geonames_id}"
         return
     _locations_db[key] = {
         "name": name,
         "lat": None,
         "long": None,
         "label": "",
-        "wikidata_id": wikidata_qid
-        if wikidata_qid and wikidata_qid not in ("", "nan")
-        else "",
-        "geonames_id": geonames_id
-        if geonames_id and geonames_id not in ("", "nan")
-        else "",
+        "wikidata_id": wikidata_qid if wikidata_qid and wikidata_qid not in ("", "nan") else "",
+        "geonames_id": geonames_id if geonames_id and geonames_id not in ("", "nan") else "",
         "wikidata_url": f"https://www.wikidata.org/wiki/{wikidata_qid}"
         if wikidata_qid and wikidata_qid not in ("", "nan")
         else "",
@@ -350,9 +314,7 @@ def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
     }
 
 
-def rebuild_location_workbook(
-    input_path=None, output_path=None, data_root=None, taxonomy_path=None, **kwargs
-):
+def rebuild_location_workbook(input_path=None, output_path=None, data_root=None, taxonomy_path=None, **kwargs):
     """Rebuild the shared location workbook for the chronotopi import.
 
     The source-merging and geospatial containment implementation lives in
@@ -380,6 +342,7 @@ def rebuild_location_workbook(
         **kwargs: Forwarded to ``rebuild_workbook``, for example ``own_geocoder``.
     """
     from pathlib import Path
+
     from rebuild_locations import rebuild_workbook
 
     arguments = dict(kwargs)
@@ -405,7 +368,7 @@ def link_locations_to_regions(locations_db):
     ``super_region`` column prints a note and returns. Returns None. No caller in
     ``import/`` uses this function at present.
     """
-    from api_client import api_get, api_bulk_upsert, api_bulk_update
+    from api_client import api_bulk_update, api_bulk_upsert, api_get
 
     xlsx_path = LOCATIONS_WORKBOOK_PATH
     if not os.path.exists(xlsx_path):
@@ -453,9 +416,6 @@ def link_locations_to_regions(locations_db):
 
     if updates:
         result = api_bulk_update("locations", updates)
-        print(
-            f"  Linked {result['updated']} locations to regions "
-            f"({len(unique_regions)} regions)"
-        )
+        print(f"  Linked {result['updated']} locations to regions ({len(unique_regions)} regions)")
     else:
         print("  No region updates needed")

@@ -77,9 +77,10 @@ def _build_concept_taxonomy_tree(language_code):
         unmatched_people = []
         for person in people:
             matches = concepts_by_person_name.get(canonical_person_key(person), [])
-            if len(matches) == 1:
+            if len(matches) == 1 and not matches[0].taxonomy_people:
                 matches[0].taxonomy_people.append(person)
             else:
+                # Ambiguous or already-claimed leaf: keep the person visible on the root.
                 unmatched_people.append(person)
         personae_root.taxonomy_people = unmatched_people
     go_root = next(

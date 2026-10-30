@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-
 # Key used in the tree returned by parse_mermaid_mindmap() to list top-level
 # (root) node labels.
 ROOT_KEY = "__roots__"
@@ -27,6 +26,4 @@ def _extract_key(label: str) -> str:
 
 def _label_key(label: str) -> str:
     """Normalize labels for import-time identity matching."""
-    return " ".join(
-        label.strip().casefold().replace("-", " ").replace("_", " ").split()
-    )
+    return " ".join(label.strip().casefold().replace("-", " ").replace("_", " ").split())

@@ -26,18 +26,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
-from taxonomy import Taxonomy, TaxonomyOccurrence, _extract_key, _label_key
-from person_taxonomy.keys import person_taxonomy_key, _clean_name, is_placeholder_name
-from person_taxonomy.model import PersonTaxonomyError, PersonName
-from person_taxonomy.synonyms import load_person_taxonomy_synonyms
-from person_taxonomy.names import _metadata_name_variants, _existing_person_variants
+
 from person_taxonomy.hierarchy import (
-    _occurrences_for,
     _hierarchy_from_occurrences,
-    _parent_first_occurrences,
-    _is_personae_occurrence,
     _is_collective_label,
+    _is_personae_occurrence,
+    _occurrences_for,
+    _parent_first_occurrences,
 )
+from person_taxonomy.keys import _clean_name, is_placeholder_name, person_taxonomy_key
+from person_taxonomy.model import PersonName, PersonTaxonomyError
+from person_taxonomy.names import _existing_person_variants, _metadata_name_variants
+from person_taxonomy.synonyms import load_person_taxonomy_synonyms
+from taxonomy import Taxonomy, TaxonomyOccurrence, _extract_key, _label_key
 
 
 @dataclass(frozen=True)
@@ -100,20 +101,14 @@ def augment_personae_taxonomy(
         (
             index
             for index, occurrence in enumerate(occurrences)
-            if occurrence.parent_index is None
-            and _label_key(_extract_key(occurrence.label)) == _label_key("Personae")
+            if occurrence.parent_index is None and _label_key(_extract_key(occurrence.label)) == _label_key("Personae")
         ),
         None,
     )
     if personae_root_index is None:
         personae_root_index = len(occurrences)
         occurrences.append(
-            TaxonomyOccurrence(
-                label="Personae",
-                parent_index=None,
-                top_level="Personae",
-                path=("Personae",),
-            )
+            TaxonomyOccurrence(label="Personae", parent_index=None, top_level="Personae", path=("Personae",))
         )
     personae_root = occurrences[personae_root_index]
 
@@ -130,12 +125,8 @@ def augment_personae_taxonomy(
         if not source_key or not target_label or source_key in explicit_alias_keys:
             return
         previous = aliases.get(source_key)
-        if previous and person_taxonomy_key(previous) != person_taxonomy_key(
-            target_label
-        ):
-            raise PersonTaxonomyError(
-                f"Source name {source!r} maps to both {previous!r} and {target_label!r}"
-            )
+        if previous and person_taxonomy_key(previous) != person_taxonomy_key(target_label):
+            raise PersonTaxonomyError(f"Source name {source!r} maps to both {previous!r} and {target_label!r}")
         aliases[source_key] = target_label
 
     def alias_target(source: str) -> str | None:
@@ -151,15 +142,9 @@ def augment_personae_taxonomy(
             referenced_alias_keys.add(key)
         return target
 
-    parent_indexes = {
-        occurrence.parent_index
-        for occurrence in occurrences
-        if occurrence.parent_index is not None
-    }
+    parent_indexes = {occurrence.parent_index for occurrence in occurrences if occurrence.parent_index is not None}
     personae_occurrences = [
-        (index, occurrence)
-        for index, occurrence in enumerate(occurrences)
-        if _is_personae_occurrence(occurrence)
+        (index, occurrence) for index, occurrence in enumerate(occurrences) if _is_personae_occurrence(occurrence)
     ]
     person_labels: dict[str, str] = {}
     personae_labels: dict[str, int] = {}
@@ -168,16 +153,11 @@ def augment_personae_taxonomy(
         key = person_taxonomy_key(occurrence.label)
         if key:
             personae_labels.setdefault(key, index)
-        if (
-            index == personae_root_index
-            or index in parent_indexes
-            or _is_collective_label(occurrence.label)
-        ):
+        if index == personae_root_index or index in parent_indexes or _is_collective_label(occurrence.label):
             continue
         if key in person_labels and person_labels[key] != occurrence.label:
             raise PersonTaxonomyError(
-                f"Personae labels normalize to the same person name: "
-                f"{person_labels[key]!r} and {occurrence.label!r}"
+                f"Personae labels normalize to the same person name: {person_labels[key]!r} and {occurrence.label!r}"
             )
         person_labels[key] = occurrence.label
         for variant in _existing_person_variants(occurrence.label):
@@ -194,21 +174,17 @@ def augment_personae_taxonomy(
         matches = [
             index
             for index, occurrence in enumerate(occurrences)
-            if occurrence.parent_index == personae_root_index
-            and _label_key(occurrence.label) == family_key
+            if occurrence.parent_index == personae_root_index and _label_key(occurrence.label) == family_key
         ]
         if len(matches) > 1:
-            raise PersonTaxonomyError(
-                f"Multiple Personae family branches match {family_name!r}"
-            )
+            raise PersonTaxonomyError(f"Multiple Personae family branches match {family_name!r}")
         if matches:
             return matches[0]
         normalized_family = person_taxonomy_key(family_name)
         existing_index = personae_labels.get(normalized_family)
         if existing_index is not None:
             raise PersonTaxonomyError(
-                f"Cannot create family branch {family_name!r}; a different "
-                "Personae node already uses that label"
+                f"Cannot create family branch {family_name!r}; a different Personae node already uses that label"
             )
         index = len(occurrences)
         occurrences.append(
@@ -238,9 +214,7 @@ def augment_personae_taxonomy(
         if key in person_labels:
             canonical = person_labels[key]
             assigned_family = person_family_by_key.get(key)
-            if assigned_family is not None and person_taxonomy_key(
-                assigned_family
-            ) != person_taxonomy_key(family_name):
+            if assigned_family is not None and person_taxonomy_key(assigned_family) != person_taxonomy_key(family_name):
                 raise PersonTaxonomyError(
                     f"Person {canonical!r} is assigned to both the "
                     f"{assigned_family!r} and {family_name!r} family branches"
@@ -298,10 +272,7 @@ def augment_personae_taxonomy(
             return PersonName(family_name=family_name, given_name=given_name).label
         return None
 
-    def add_metadata_person(
-        person: Mapping,
-        family_name: str,
-    ) -> str | None:
+    def add_metadata_person(person: Mapping, family_name: str) -> str | None:
         """Add one metadata person under a family and register their spellings.
 
         Returns the canonical leaf label, or None for an unnamed person, which is
@@ -324,23 +295,16 @@ def augment_personae_taxonomy(
         workbook_name = Path(str(workbook_path)).name
         metadata_name = config.metadata_workbook_for(workbook_name)
         if not metadata_name:
-            raise PersonTaxonomyError(
-                f"No metadata workbook is configured for chronotopi source "
-                f"{workbook_name!r}"
-            )
+            raise PersonTaxonomyError(f"No metadata workbook is configured for chronotopi source {workbook_name!r}")
         metadata_path = source_root / metadata_name
         if not metadata_path.is_file():
-            raise PersonTaxonomyError(
-                f"Metadata workbook for {workbook_name!r} was not found: "
-                f"{metadata_path}"
-            )
+            raise PersonTaxonomyError(f"Metadata workbook for {workbook_name!r} was not found: {metadata_path}")
         record = read_person_record(metadata_path)
         main_person = record.get("person") or {}
         family_name = _clean_name(main_person.get("family_name"))
         if is_placeholder_name(family_name):
             raise PersonTaxonomyError(
-                f"Metadata record {metadata_name!r} has no usable main-person "
-                "surname for its Personae family branch"
+                f"Metadata record {metadata_name!r} has no usable main-person surname for its Personae family branch"
             )
 
         people = family_people.setdefault(family_name, set())
@@ -368,9 +332,7 @@ def augment_personae_taxonomy(
             register_alias(source_name, canonical)
             people.add(canonical)
             source_people.add(canonical)
-        source_family_people[workbook_name] = _SourceBranch(
-            family_name=family_name, labels=frozenset(source_people)
-        )
+        source_family_people[workbook_name] = _SourceBranch(family_name=family_name, labels=frozenset(source_people))
 
     for family_name in sorted(family_people, key=person_taxonomy_key):
         ensure_family_branch(family_name)
@@ -383,10 +345,7 @@ def augment_personae_taxonomy(
         branch_index = ensure_family_branch(branch.family_name)
         for label in branch.labels:
             person_index = personae_labels.get(person_taxonomy_key(label))
-            if (
-                person_index is None
-                or occurrences[person_index].parent_index != branch_index
-            ):
+            if person_index is None or occurrences[person_index].parent_index != branch_index:
                 raise PersonTaxonomyError(
                     f"Person {label!r} from chronotopi source {workbook_name!r} "
                     f"is not grouped under its metadata surname branch "
@@ -397,20 +356,14 @@ def augment_personae_taxonomy(
     personae_root_index = next(
         index
         for index, occurrence in enumerate(occurrences)
-        if occurrence.parent_index is None
-        and _label_key(_extract_key(occurrence.label)) == _label_key("Personae")
+        if occurrence.parent_index is None and _label_key(_extract_key(occurrence.label)) == _label_key("Personae")
     )
-    merged = Taxonomy(
-        hierarchy=_hierarchy_from_occurrences(occurrences),
-        occurrences=tuple(occurrences),
-    )
+    merged = Taxonomy(hierarchy=_hierarchy_from_occurrences(occurrences), occurrences=tuple(occurrences))
     merged.validate_unique_labels()
 
     leaf_labels: dict[str, str] = {}
     merged_parent_indexes = {
-        occurrence.parent_index
-        for occurrence in occurrences
-        if occurrence.parent_index is not None
+        occurrence.parent_index for occurrence in occurrences if occurrence.parent_index is not None
     }
     for index, occurrence in enumerate(occurrences):
         if (
@@ -423,10 +376,7 @@ def augment_personae_taxonomy(
         key = person_taxonomy_key(occurrence.label)
         previous = leaf_labels.get(key)
         if previous and previous != occurrence.label:
-            raise PersonTaxonomyError(
-                f"Personae aliases are ambiguous between {previous!r} and "
-                f"{occurrence.label!r}"
-            )
+            raise PersonTaxonomyError(f"Personae aliases are ambiguous between {previous!r} and {occurrence.label!r}")
         leaf_labels[key] = occurrence.label
 
     normalized_aliases = {}
@@ -435,10 +385,7 @@ def augment_personae_taxonomy(
         if target_label is None:
             if source_key not in referenced_alias_keys:
                 continue
-            raise PersonTaxonomyError(
-                f"Person alias target {target!r} does not identify a Personae "
-                "person leaf"
-            )
+            raise PersonTaxonomyError(f"Person alias target {target!r} does not identify a Personae person leaf")
         normalized_aliases[source_key] = target_label
 
     for label in leaf_labels.values():

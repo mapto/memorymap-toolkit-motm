@@ -34,8 +34,8 @@ class Theme(TranslatableModel):
     translations = TranslatedFields(name=models.CharField(max_length=128))
     color = RGBColorField(default="#4a62b1")
 
-    def __str__(self):
-        return self.name
+    def __str__(self) -> str:
+        return self.name  # ty: ignore[unresolved-attribute]  # parler translated field
 
 
 class TagList(models.Model):
@@ -93,9 +93,10 @@ class AbstractFeature(TranslatableModel):
         else:
             return ""
 
-    def get_popup_audio_file_url(self):
+    def get_popup_audio_file_url(self) -> str:
         if self.popup_audio_file:
-            return self.popup_audio_file.url
+            return self.popup_audio_file.url  # ty: ignore[unresolved-attribute]  # filer file field
+        return ""
 
     def get_banner_image_url(self):
         if self.banner_image:
@@ -103,18 +104,18 @@ class AbstractFeature(TranslatableModel):
         else:
             return ""
 
-    def get_absolute_url(self):
+    def get_absolute_url(self) -> str:
         feature_type = self.get_type()
-        return "/?feature_type=" + feature_type + "&id=" + str(self.id)
+        return "/?feature_type=" + feature_type + "&id=" + str(self.id)  # ty: ignore[unresolved-attribute]  # Django auto id
 
     def get_color(self):
         if self.theme:
-            return self.theme.color
+            return self.theme.color  # ty: ignore[unresolved-attribute]  # FK target field
         else:
             return "#4a62b1"
 
-    def __str__(self):
-        return self.name
+    def __str__(self) -> str:
+        return self.name  # ty: ignore[unresolved-attribute]  # parler translated field
 
     class Meta:
         abstract = True
@@ -138,12 +139,12 @@ class Point(AbstractFeature):
             # if self.popup_image:
             # thumbnail_url = get_thumbnailer(self.popup_image)['hover_thumb'].url
             # self.thumbnail_url = thumbnail_url
-            if self.documents.filter(published=True).count() > 0:
+            if self.documents.filter(published=True).count() > 0:  # ty: ignore[unresolved-attribute]  # reverse FK manager
                 self.attachments = ",".join(
-                    [d.slug for d in self.documents.filter(published=True)]
+                    [d.slug for d in self.documents.filter(published=True)]  # ty: ignore[unresolved-attribute]  # reverse FK manager
                 )
             else:
-                self.attachments = ""
+                self.attachments = ""  # ty: ignore[invalid-assignment]  # Django CharField accepts str
         super(Point, self).save(*args, **kwargs)
 
 
@@ -166,12 +167,12 @@ class MultiPoint(AbstractFeature):
             # if self.popup_image:
             # thumbnail_url = get_thumbnailer(self.popup_image)['hover_thumb'].url
             # self.thumbnail_url = thumbnail_url
-            if self.documents.filter(published=True).count() > 0:
+            if self.documents.filter(published=True).count() > 0:  # ty: ignore[unresolved-attribute]  # reverse FK manager
                 self.attachments = ",".join(
-                    [d.slug for d in self.documents.filter(published=True)]
+                    [d.slug for d in self.documents.filter(published=True)]  # ty: ignore[unresolved-attribute]  # reverse FK manager
                 )
             else:
-                self.attachments = ""
+                self.attachments = ""  # ty: ignore[invalid-assignment]  # Django CharField accepts str
         super(MultiPoint, self).save(*args, **kwargs)
 
 
@@ -193,10 +194,10 @@ class Polygon(AbstractFeature):
             # if self.popup_image:
             # thumbnail_url = get_thumbnailer(self.popup_image)['hover_thumb'].url
             # self.thumbnail_url = thumbnail_url
-            if self.documents.all().count() > 0:
-                self.attachments = ",".join([d.slug for d in self.documents.all()])
+            if self.documents.all().count() > 0:  # ty: ignore[unresolved-attribute]  # reverse FK manager
+                self.attachments = ",".join([d.slug for d in self.documents.all()])  # ty: ignore[unresolved-attribute]  # reverse FK manager
             else:
-                self.attachments = ""
+                self.attachments = ""  # ty: ignore[invalid-assignment]  # Django CharField accepts str
         super(Polygon, self).save(*args, **kwargs)
 
 
@@ -218,10 +219,10 @@ class Line(AbstractFeature):
             # if self.popup_image:
             # thumbnail_url = get_thumbnailer(self.popup_image)['hover_thumb'].url
             # self.thumbnail_url = thumbnail_url
-            if self.documents.all().count() > 0:
-                self.attachments = ",".join([d.slug for d in self.documents.all()])
+            if self.documents.all().count() > 0:  # ty: ignore[unresolved-attribute]  # reverse FK manager
+                self.attachments = ",".join([d.slug for d in self.documents.all()])  # ty: ignore[unresolved-attribute]  # reverse FK manager
             else:
-                self.attachments = ""
+                self.attachments = ""  # ty: ignore[invalid-assignment]  # Django CharField accepts str
         super(Line, self).save(*args, **kwargs)
 
 
@@ -285,7 +286,7 @@ class AbstractAttachment(models.Model):
     published = models.BooleanField(default=False)
 
     def __str__(self):
-        return self.title
+        return self.title  # ty: ignore[unresolved-attribute]  # parler translated field
 
     def get_type(self):
         return self.__class__.__name__.lower()
@@ -295,7 +296,7 @@ class AbstractAttachment(models.Model):
         ordering = ["order"]
 
 
-class Document(AbstractAttachment, TranslatableModel):
+class Document(AbstractAttachment, TranslatableModel):  # ty: ignore[invalid-method-override]  # parler delete signature
     """A text document associated with a map feature"""
 
     translations = TranslatedFields(
@@ -348,7 +349,7 @@ class Document(AbstractAttachment, TranslatableModel):
         super(Document, self).save(*args, **kwargs)
 
 
-class Image(AbstractAttachment, TranslatableModel):
+class Image(AbstractAttachment, TranslatableModel):  # ty: ignore[invalid-method-override]  # parler delete signature
     """An image associated with a map feature"""
 
     title = models.CharField(max_length=128)
@@ -379,9 +380,10 @@ class AudioFile(AbstractAttachment):
         on_delete=models.SET_NULL,
     )
 
-    def get_audio_file_url(self):
+    def get_audio_file_url(self) -> str:
         if self.file:
-            return self.file.url
+            return self.file.url  # ty: ignore[unresolved-attribute]  # filer file field
+        return ""
 
 
 class MapLayer(TranslatableModel):
@@ -395,5 +397,5 @@ class MapLayer(TranslatableModel):
     class Meta:
         ordering = ["order"]
 
-    def __str__(self):
-        return self.name
+    def __str__(self) -> str:
+        return self.name  # ty: ignore[unresolved-attribute]  # parler translated field

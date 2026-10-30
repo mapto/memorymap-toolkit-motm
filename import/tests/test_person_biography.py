@@ -27,43 +27,18 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
     family_sheet.append(["Family"])
     family_sheet.append([None])
     family_sheet.append(
-        [
-            "ID_Sprecher",
-            "Beziehung",
-            "Vorname",
-            "Nachname (geb.)",
-            "Geburtsdatum",
-            "Geburtsort",
-            "Anmerkungen",
-        ]
+        ["ID_Sprecher", "Beziehung", "Vorname", "Nachname (geb.)", "Geburtsdatum", "Geburtsort", "Anmerkungen"]
     )
-    family_sheet.append(
-        ["P001", "Mutter", "Johanna", "Kaminka", "17.5.1896–1923", "Lollar", ""]
-    )
-    family_sheet.append(
-        [
-            "P001",
-            "Großmutter",
-            "Auguste",
-            "Rossmann",
-            "22.5.1862–1942",
-            "Wölfersheim",
-            "",
-        ]
-    )
+    family_sheet.append(["P001", "Mutter", "Johanna", "Kaminka", "17.5.1896–1923", "Lollar", ""])
+    family_sheet.append(["P001", "Großmutter", "Auguste", "Rossmann", "22.5.1862–1942", "Wölfersheim", ""])
     workbook.save(metadata_path)
 
     synonyms_path = tmp_path / "person_taxonomy_synonyms.json"
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_test.xlsx": "metadati_test.xlsx"
-                },
-                "aliases": {
-                    "Johanna Stern": "Kaminka, Johanna",
-                    "Auguste Stern": "Rossmann, Auguste",
-                },
+                "metadata_by_chronotopi": {"chronotopi_test.xlsx": "metadati_test.xlsx"},
+                "aliases": {"Johanna Stern": "Kaminka, Johanna", "Auguste Stern": "Rossmann, Auguste"},
             }
         ),
         encoding="utf-8",
@@ -133,29 +108,20 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
     ]
     dataframe = pd.DataFrame(rows)
-    overview = {
-        "chronotopi_test.xlsx": ["Ada Subject", "Johanna Stern", "Auguste Stern"]
-    }
+    overview = {"chronotopi_test.xlsx": ["Ada Subject", "Johanna Stern", "Auguste Stern"]}
     return dataframe, overview, synonyms_path
 
 
 def _build_plan(tmp_path, **source_options):
     dataframe, overview, synonyms_path = _write_sources(tmp_path, **source_options)
-    return biography.build_person_biography_plan(
-        overview,
-        dataframe,
-        tmp_path,
-        synonyms_path=synonyms_path,
-    )
+    return biography.build_person_biography_plan(overview, dataframe, tmp_path, synonyms_path=synonyms_path)
 
 
 def _find_biography(plan, name):
     return next(item for item in plan.values() if item.person_name == name)
 
 
-def test_build_plan_reconciles_main_and_family_metadata_at_available_precision(
-    tmp_path,
-):
+def test_build_plan_reconciles_main_and_family_metadata_at_available_precision(tmp_path):
     plan = _build_plan(tmp_path)
 
     ada = _find_biography(plan, "Ada Subject")
@@ -166,9 +132,7 @@ def test_build_plan_reconciles_main_and_family_metadata_at_available_precision(
     johanna = _find_biography(plan, "Johanna Stern")
     assert johanna.birth_date == "1896-05-17"
     assert johanna.birth_place == "Lollar"
-    assert johanna.death_span == Timespan(
-        date(1923, 1, 1), date(1923, 12, 31), is_point=False
-    )
+    assert johanna.death_span == Timespan(date(1923, 1, 1), date(1923, 12, 31), is_point=False)
     assert johanna.death_place == "Gießen"
 
     auguste = _find_biography(plan, "Auguste Stern")
@@ -178,43 +142,24 @@ def test_build_plan_reconciles_main_and_family_metadata_at_available_precision(
 
 
 def test_relative_death_event_is_not_assigned_to_the_sheet_protagonist():
+    assert biography._classify_biographical_event({"event_label": "Tod des Vaters", "event_type": "death"}) is None
     assert (
         biography._classify_biographical_event(
-            {"event_label": "Tod des Vaters", "event_type": "death"}
-        )
-        is None
-    )
-    assert (
-        biography._classify_biographical_event(
-            {
-                "event_label": "Geburtshaus Marktplatz 11",
-                "event_type": "return_visit_transit",
-            }
+            {"event_label": "Geburtshaus Marktplatz 11", "event_type": "return_visit_transit"}
         )
         is None
     )
 
 
 def test_murder_event_type_is_a_death_event():
-    assert (
-        biography._classify_biographical_event(
-            {"event_label": "Tod/Ermordung", "event_type": "murder"}
-        )
-        == "death"
-    )
+    assert biography._classify_biographical_event({"event_label": "Tod/Ermordung", "event_type": "murder"}) == "death"
 
 
 @pytest.mark.parametrize(
     ("date_label", "expected_end"),
-    [
-        ("1951", date(1951, 12, 31)),
-        ("Januar 1934", date(1934, 1, 31)),
-        ("01.01.1934", date(1934, 1, 1)),
-    ],
+    [("1951", date(1951, 12, 31)), ("Januar 1934", date(1934, 1, 31)), ("01.01.1934", date(1934, 1, 1))],
 )
-def test_event_date_columns_retain_partial_precision_from_date_label(
-    date_label, expected_end
-):
+def test_event_date_columns_retain_partial_precision_from_date_label(date_label, expected_end):
     parsed = biography._event_date_span(
         {
             "date_start": "1951-01-01" if date_label == "1951" else "1934-01-01",
@@ -241,15 +186,9 @@ def test_place_comparison_normalizes_known_variants(left, right, expected):
 
 
 @pytest.mark.parametrize(
-    ("main_birth", "main_place", "field"),
-    [
-        ("1923", "Frankfurt an der Oder", "date"),
-        ("1924", "Berlin", "place"),
-    ],
+    ("main_birth", "main_place", "field"), [("1923", "Frankfurt an der Oder", "date"), ("1924", "Berlin", "place")]
 )
-def test_source_preflight_reports_metadata_conflicts(
-    tmp_path, main_birth, main_place, field
-):
+def test_source_preflight_reports_metadata_conflicts(tmp_path, main_birth, main_place, field):
     with pytest.raises(biography.PersonBiographyConflictError) as error:
         _build_plan(tmp_path, main_birth=main_birth, main_place=main_place)
 
@@ -283,24 +222,12 @@ def test_api_import_sets_lifespan_and_birth_and_death_places(monkeypatch):
     patches = []
     monkeypatch.setattr(importer, "get_person_id", lambda *_: 7)
     monkeypatch.setattr(
-        importer,
-        "api_get",
-        lambda endpoint: {"id": 7, "lifespan": None} if endpoint == "persons/7" else {},
+        importer, "api_get", lambda endpoint: {"id": 7, "lifespan": None} if endpoint == "persons/7" else {}
     )
+    monkeypatch.setattr(importer, "get_or_create_timespan", lambda start, end: ("timespan", start, end))
+    monkeypatch.setattr(importer, "get_or_create_location", lambda place, **kwargs: f"location:{place}")
     monkeypatch.setattr(
-        importer,
-        "get_or_create_timespan",
-        lambda start, end: ("timespan", start, end),
-    )
-    monkeypatch.setattr(
-        importer,
-        "get_or_create_location",
-        lambda place, **kwargs: f"location:{place}",
-    )
-    monkeypatch.setattr(
-        importer,
-        "api_patch",
-        lambda endpoint, obj_id, payload: patches.append((endpoint, obj_id, payload)),
+        importer, "api_patch", lambda endpoint, obj_id, payload: patches.append((endpoint, obj_id, payload))
     )
 
     result = biography.import_person_biographies(biography_plan)
@@ -322,9 +249,7 @@ def test_api_import_sets_lifespan_and_birth_and_death_places(monkeypatch):
 def test_existing_person_conflict_is_rejected_before_patch(monkeypatch):
     plan = {
         "ada subject": biography.PersonBiography(
-            person_name="Ada Subject",
-            identity_key="ada subject",
-            birth_span=Timespan(date(1924, 10, 30)),
+            person_name="Ada Subject", identity_key="ada subject", birth_span=Timespan(date(1924, 10, 30))
         )
     }
     monkeypatch.setattr(
@@ -338,11 +263,7 @@ def test_existing_person_conflict_is_rejected_before_patch(monkeypatch):
             else {}
         ),
     )
-    monkeypatch.setattr(
-        importer,
-        "api_patch",
-        lambda *args: pytest.fail("preflight must not write"),
-    )
+    monkeypatch.setattr(importer, "api_patch", lambda *args: pytest.fail("preflight must not write"))
 
     with pytest.raises(biography.PersonBiographyConflictError, match="birth date"):
         biography.validate_existing_person_biographies(plan)
@@ -350,10 +271,7 @@ def test_existing_person_conflict_is_rejected_before_patch(monkeypatch):
 
 def test_birth_and_death_dates_are_none_when_span_has_no_start():
     record = biography.PersonBiography(
-        person_name="Ada Subject",
-        identity_key="ada subject",
-        birth_span=Timespan(),
-        death_span=Timespan(),
+        person_name="Ada Subject", identity_key="ada subject", birth_span=Timespan(), death_span=Timespan()
     )
 
     assert record.birth_date is None
@@ -387,13 +305,7 @@ _METADATA_LIFESPAN = Timespan(date(1924, 1, 1), date(1924, 12, 31))
     ],
 )
 def test_choose_date_narrows_metadata_start_using_incoming_span(incoming, expected):
-    chosen = importer._choose_date(
-        "1924-01-01",
-        incoming,
-        _METADATA_LIFESPAN,
-        person_name="Ada Subject",
-        kind="birth",
-    )
+    chosen = importer._choose_date("1924-01-01", incoming, _METADATA_LIFESPAN, person_name="Ada Subject", kind="birth")
 
     assert chosen == expected
 
@@ -439,11 +351,7 @@ def test_identity_key_matches_sheet_name_and_person_fields_through_alias():
     ("incoming_birth", "expected_birth", "expected_conflicts"),
     [
         (Timespan(date(1924, 10, 30)), Timespan(date(1924, 10, 30)), 0),
-        (
-            Timespan(date(1930, 5, 1)),
-            Timespan(date(1924, 1, 1), date(1924, 12, 31)),
-            1,
-        ),
+        (Timespan(date(1930, 5, 1)), Timespan(date(1924, 1, 1), date(1924, 12, 31)), 1),
     ],
 )
 def test_merge_biographies_keeps_overlapping_birth_date_and_records_clashes(
@@ -471,10 +379,7 @@ def test_merge_biographies_keeps_overlapping_birth_date_and_records_clashes(
     assert existing.birth_span == expected_birth
     assert len(conflicts) == expected_conflicts
     assert existing.birth_place == "Frankfurt an der Oder"
-    assert existing.source_workbooks == {
-        "chronotopi_test.xlsx / Ada Subject",
-        "other_chronotopi.xlsx / Ada Subject",
-    }
+    assert existing.source_workbooks == {"chronotopi_test.xlsx / Ada Subject", "other_chronotopi.xlsx / Ada Subject"}
 
 
 def test_location_name_is_read_once_per_id_and_cleaned(monkeypatch):

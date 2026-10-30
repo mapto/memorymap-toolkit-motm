@@ -56,6 +56,8 @@ class GeoJsonImporter:
                 feature = Line.objects.get_or_create(
                     name=name, geom=geom, published=self.published
                 )
+            else:
+                raise ValueError(f"Unsupported geometry type: {f['geometry']['type']}")
 
             if self.theme is not None:
                 feature[0].theme = self.theme[0]

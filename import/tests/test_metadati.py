@@ -22,28 +22,15 @@ def test_clean_value_returns_none_for_empty_values():
 
 @pytest.mark.parametrize(
     ("full_name", "expected"),
-    [
-        ("Stern, Josef", ("Josef", "Stern")),
-        ("Josef Stern", ("Josef", "Stern")),
-        ("Josef", ("Josef", "UNKNOWN")),
-    ],
+    [("Stern, Josef", ("Josef", "Stern")), ("Josef Stern", ("Josef", "Stern")), ("Josef", ("Josef", "UNKNOWN"))],
 )
 def test_parse_name(full_name, expected):
     assert metadati.parse_name(full_name) == expected
 
 
-@pytest.mark.parametrize(
-    "source_label",
-    [
-        "Anne Betten, IS_E_00124",
-        "Anne Betten + IS_E_00124",
-    ],
-)
+@pytest.mark.parametrize("source_label", ["Anne Betten, IS_E_00124", "Anne Betten + IS_E_00124"])
 def test_parse_source_label_extracts_interviewer_and_corpus_id(source_label):
-    assert metadati.parse_source_label(source_label) == (
-        "Anne Betten",
-        "IS_E_00124",
-    )
+    assert metadati.parse_source_label(source_label) == ("Anne Betten", "IS_E_00124")
 
 
 def test_read_person_record_starts_family_rows_at_row_four(tmp_path):
@@ -59,17 +46,7 @@ def test_read_person_record_starts_family_rows_at_row_four(tmp_path):
     family_sheet.append(["Family header"])
     family_sheet.append(["Column header"])
     family_sheet.append(["This row is not a family member", "Header"])
-    family_sheet.append(
-        [
-            1,
-            "Mutter",
-            "Maria",
-            "Stern",
-            "12.03.1920",
-            "Berlin",
-            "Family note",
-        ]
-    )
+    family_sheet.append([1, "Mutter", "Maria", "Stern", "12.03.1920", "Berlin", "Family note"])
 
     workbook_path = tmp_path / "metadati_P001.xlsx"
     workbook.save(workbook_path)
@@ -115,11 +92,7 @@ def test_read_person_record_skips_empty_family_rows(tmp_path):
 
 def test_create_interview_uses_shared_normalized_upsert(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        metadati.interviews,
-        "get_or_create_person",
-        lambda data: 8,
-    )
+    monkeypatch.setattr(metadati.interviews, "get_or_create_person", lambda data: 8)
 
     def fake_upsert(payloads):
         calls.extend(payloads)
@@ -239,23 +212,16 @@ def test_read_person_record_extracts_person_metadata(tmp_path):
 
 def test_create_interview_skips_missing_archive_id(monkeypatch):
     monkeypatch.setattr(
-        metadati.interviews,
-        "upsert_interviews",
-        lambda payloads: pytest.fail("should not upsert without archive ID"),
+        metadati.interviews, "upsert_interviews", lambda payloads: pytest.fail("should not upsert without archive ID")
     )
 
     assert metadati.create_interview(7, {"archive_id": None}) is None
 
 
-def test_maybe_update_lifespan_keeps_existing_date_confirmed_by_partial_metadata(
-    monkeypatch,
-):
+def test_maybe_update_lifespan_keeps_existing_date_confirmed_by_partial_metadata(monkeypatch):
     responses = {
         f"{api_client.BASE_URL}/persons/7/": {"lifespan": 9},
-        f"{api_client.BASE_URL}/timespans/9/": {
-            "start": "1924-10-30",
-            "end": None,
-        },
+        f"{api_client.BASE_URL}/timespans/9/": {"start": "1924-10-30", "end": None},
     }
 
     class Response:
@@ -265,33 +231,20 @@ def test_maybe_update_lifespan_keeps_existing_date_confirmed_by_partial_metadata
         def json(self):
             return self.payload
 
+    monkeypatch.setattr(api_client.SESSION, "get", lambda url: Response(responses[url]))
     monkeypatch.setattr(
-        api_client.SESSION,
-        "get",
-        lambda url: Response(responses[url]),
-    )
-    monkeypatch.setattr(
-        api_client.SESSION,
-        "patch",
-        lambda *args, **kwargs: pytest.fail("a compatible date should not be patched"),
+        api_client.SESSION, "patch", lambda *args, **kwargs: pytest.fail("a compatible date should not be patched")
     )
 
     metadati._maybe_update_lifespan(
-        7,
-        {
-            "birth_date": "1924-01-01",
-            "birth_date_interval": ("1924-01-01", "1924-12-31"),
-        },
+        7, {"birth_date": "1924-01-01", "birth_date_interval": ("1924-01-01", "1924-12-31")}
     )
 
 
 def test_maybe_update_lifespan_rejects_a_conflicting_existing_date(monkeypatch):
     responses = {
         f"{api_client.BASE_URL}/persons/7/": {"lifespan": 9},
-        f"{api_client.BASE_URL}/timespans/9/": {
-            "start": "1923-01-01",
-            "end": None,
-        },
+        f"{api_client.BASE_URL}/timespans/9/": {"start": "1923-01-01", "end": None},
     }
 
     class Response:
@@ -301,25 +254,15 @@ def test_maybe_update_lifespan_rejects_a_conflicting_existing_date(monkeypatch):
         def json(self):
             return self.payload
 
-    monkeypatch.setattr(
-        api_client.SESSION,
-        "get",
-        lambda url: Response(responses[url]),
-    )
+    monkeypatch.setattr(api_client.SESSION, "get", lambda url: Response(responses[url]))
 
     with pytest.raises(ValueError, match="conflicting metadata value"):
         metadati._maybe_update_lifespan(
-            7,
-            {
-                "birth_date": "1924-10-30",
-                "birth_date_interval": ("1924-10-30", "1924-10-30"),
-            },
+            7, {"birth_date": "1924-10-30", "birth_date_interval": ("1924-10-30", "1924-10-30")}
         )
 
 
-def test_get_or_create_person_uses_reviewed_alias_resolution_with_identifier(
-    monkeypatch,
-):
+def test_get_or_create_person_uses_reviewed_alias_resolution_with_identifier(monkeypatch):
     identity_calls = []
     patches = []
     existing = {
@@ -338,34 +281,19 @@ def test_get_or_create_person_uses_reviewed_alias_resolution_with_identifier(
 
     monkeypatch.setattr(api_client, "get_person_id", fake_get_person_id)
     monkeypatch.setattr(
-        metadati.people,
-        "api_get",
-        lambda endpoint, params=None: existing if endpoint == "persons/20" else [],
+        metadati.people, "api_get", lambda endpoint, params=None: existing if endpoint == "persons/20" else []
     )
-    monkeypatch.setattr(
-        metadati.people, "api_patch", lambda *args: patches.append(args)
-    )
-    monkeypatch.setattr(
-        metadati.people,
-        "_maybe_update_lifespan",
-        lambda person_id, data: None,
-    )
+    monkeypatch.setattr(metadati.people, "api_patch", lambda *args: patches.append(args))
+    monkeypatch.setattr(metadati.people, "_maybe_update_lifespan", lambda person_id, data: None)
     metadati._person_cache.clear()
 
     person_id = metadati.get_or_create_person(
-        {
-            "given_name": "Johanna",
-            "family_name": "Stern",
-            "gender": "female",
-            "occupation_at_source": "Researcher",
-        },
+        {"given_name": "Johanna", "family_name": "Stern", "gender": "female", "occupation_at_source": "Researcher"},
         identifier="META-020",
     )
 
     assert person_id == 20
-    assert identity_calls == [
-        ("Johanna Stern", "Johanna Stern", "META-020"),
-    ]
+    assert identity_calls == [("Johanna Stern", "Johanna Stern", "META-020")]
     assert patches == [
         (
             "persons",
@@ -376,37 +304,22 @@ def test_get_or_create_person_uses_reviewed_alias_resolution_with_identifier(
                 "identifier": "META-020",
                 "previous_family_name": "Stern",
             },
-        ),
+        )
     ]
 
 
-def test_create_relationship_links_unnamed_relative_and_merges_placeholder(
-    tmp_path, monkeypatch
-):
+def test_create_relationship_links_unnamed_relative_and_merges_placeholder(tmp_path, monkeypatch):
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
         json.dumps(
-            {
-                "metadata_relatives": {
-                    "metadati_brodsky.xlsx": {
-                        "Tante 1 (Schwester der Mutter)": "Brodsky, Tante 1",
-                    }
-                }
-            }
+            {"metadata_relatives": {"metadati_brodsky.xlsx": {"Tante 1 (Schwester der Mutter)": "Brodsky, Tante 1"}}}
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(
-        person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path
-    )
+    monkeypatch.setattr(person_taxonomy.synonyms, "PERSON_TAXONOMY_SYNONYMS_PATH", synonyms_path)
     persons = {
         14: {"id": 14, "identifier": None, "given_name": "?", "family_name": "?"},
-        30: {
-            "id": 30,
-            "identifier": None,
-            "given_name": "Maria",
-            "family_name": "Brodsky",
-        },
+        30: {"id": 30, "identifier": None, "given_name": "Maria", "family_name": "Brodsky"},
     }
     relationships = [
         {"id": 11, "person_from": 5, "person_to": 14, "relationship_type": 7},
@@ -441,23 +354,15 @@ def test_create_relationship_links_unnamed_relative_and_merges_placeholder(
         return 49
 
     monkeypatch.setattr(metadati.relationships, "_relationship_cache", {})
-    monkeypatch.setattr(
-        metadati.relationships, "get_or_create_person", fake_get_or_create_person
-    )
-    monkeypatch.setattr(
-        metadati.relationships, "get_or_create_relationship_type", lambda label: 7
-    )
+    monkeypatch.setattr(metadati.relationships, "get_or_create_person", fake_get_or_create_person)
+    monkeypatch.setattr(metadati.relationships, "get_or_create_relationship_type", lambda label: 7)
     monkeypatch.setattr(metadati.relationships, "api_get", fake_get)
     monkeypatch.setattr(metadati.relationships, "api_patch", fake_patch)
     monkeypatch.setattr(metadati.relationships, "api_post", fake_post)
 
     relationship_id = metadati.create_relationship(
         5,
-        {
-            "relation": "Tante 1 (Schwester der Mutter)",
-            "given_name": "?",
-            "family_name": "?",
-        },
+        {"relation": "Tante 1 (Schwester der Mutter)", "given_name": "?", "family_name": "?"},
         "Brodsky",
         source_workbook="metadati_brodsky.xlsx",
     )
@@ -468,12 +373,7 @@ def test_create_relationship_links_unnamed_relative_and_merges_placeholder(
         ("patch", "persons", 14, {"given_name": "Tante 1", "family_name": "Brodsky"}),
         ("post", "persons/49/merge", {"duplicate_ids": [14]}),
     ]
-    assert [(row["id"], row["person_to"]) for row in relationships] == [
-        (11, 49),
-        (12, 15),
-        (13, 30),
-        (16, 16),
-    ]
+    assert [(row["id"], row["person_to"]) for row in relationships] == [(11, 49), (12, 15), (13, 30), (16, 16)]
 
 
 def test_create_relationship_keeps_unlinked_placeholder_unmerged(monkeypatch):
@@ -488,24 +388,14 @@ def test_create_relationship_keeps_unlinked_placeholder_unmerged(monkeypatch):
         return {"id": 21}
 
     monkeypatch.setattr(metadati.relationships, "_relationship_cache", {})
-    monkeypatch.setattr(
-        metadati.relationships, "get_or_create_person", fake_get_or_create_person
-    )
-    monkeypatch.setattr(
-        metadati.relationships, "get_or_create_relationship_type", lambda label: 7
-    )
-    monkeypatch.setattr(
-        metadati.relationships, "api_get", lambda endpoint, params=None: []
-    )
+    monkeypatch.setattr(metadati.relationships, "get_or_create_person", fake_get_or_create_person)
+    monkeypatch.setattr(metadati.relationships, "get_or_create_relationship_type", lambda label: 7)
+    monkeypatch.setattr(metadati.relationships, "api_get", lambda endpoint, params=None: [])
     monkeypatch.setattr(metadati.relationships, "api_post", fake_post)
 
     relationship_id = metadati.create_relationship(
         5,
-        {
-            "relation": "Tante 1 (Schwester der Mutter)",
-            "given_name": "?",
-            "family_name": "?",
-        },
+        {"relation": "Tante 1 (Schwester der Mutter)", "given_name": "?", "family_name": "?"},
         "Brodsky",
         source_workbook="metadati_unlinked.xlsx",
     )
@@ -513,22 +403,11 @@ def test_create_relationship_keeps_unlinked_placeholder_unmerged(monkeypatch):
     assert relationship_id == 21
     assert calls == [
         ("person", "?", "?"),
-        (
-            "post",
-            "relationships",
-            {
-                "relationship_type": 7,
-                "person_from": 5,
-                "person_to": 14,
-                "description": "",
-            },
-        ),
+        ("post", "relationships", {"relationship_type": 7, "person_from": 5, "person_to": 14, "description": ""}),
     ]
 
 
-def test_import_all_metadati_imports_workbooks_and_skips_templates(
-    tmp_path, monkeypatch
-):
+def test_import_all_metadati_imports_workbooks_and_skips_templates(tmp_path, monkeypatch):
     """Import each metadati workbook in a folder, skipping templates."""
     (tmp_path / "metadati_stern.xlsx").touch()
     (tmp_path / "metadati_template.xlsx").touch()
@@ -537,13 +416,7 @@ def test_import_all_metadati_imports_workbooks_and_skips_templates(
 
     def fake_read_person_record(xlsx_path):
         read_names.append(xlsx_path.name)
-        return {
-            "identifier": None,
-            "person": {},
-            "birth_place": {},
-            "interviews": [],
-            "family": [],
-        }
+        return {"identifier": None, "person": {}, "birth_place": {}, "interviews": [], "family": []}
 
     class Response:
         def json(self):
@@ -553,17 +426,9 @@ def test_import_all_metadati_imports_workbooks_and_skips_templates(
         def get(self, url):
             return Response()
 
-    monkeypatch.setattr(
-        metadati.importer, "read_person_record", fake_read_person_record
-    )
-    monkeypatch.setattr(
-        metadati.importer,
-        "get_or_create_person",
-        lambda data, identifier=None: 5,
-    )
-    monkeypatch.setattr(
-        metadati.importer, "get_or_create_location", lambda birth_place: None
-    )
+    monkeypatch.setattr(metadati.importer, "read_person_record", fake_read_person_record)
+    monkeypatch.setattr(metadati.importer, "get_or_create_person", lambda data, identifier=None: 5)
+    monkeypatch.setattr(metadati.importer, "get_or_create_location", lambda birth_place: None)
     monkeypatch.setattr(metadati.importer, "SESSION", FakeSession())
 
     results = metadati.import_all_metadati(directory=tmp_path)
@@ -572,9 +437,7 @@ def test_import_all_metadati_imports_workbooks_and_skips_templates(
     assert read_names == ["metadati_stern.xlsx"]
 
 
-def test_get_or_create_person_creates_person_with_identifier_and_lifespan(
-    monkeypatch,
-):
+def test_get_or_create_person_creates_person_with_identifier_and_lifespan(monkeypatch):
     """Create a new Person with its identifier and lifespan when none matches."""
     posts = []
     timespan_requests = []
@@ -588,19 +451,11 @@ def test_get_or_create_person_creates_person_with_identifier_and_lifespan(
         return {"id": 40}
 
     monkeypatch.setattr(metadati.people, "_person_cache", {})
-    monkeypatch.setattr(
-        metadati.people, "canonical_person_name", lambda given, family: None
-    )
+    monkeypatch.setattr(metadati.people, "canonical_person_name", lambda given, family: None)
     monkeypatch.setattr(metadati.people, "person_taxonomy_alias", lambda value: None)
     monkeypatch.setattr(metadati.people, "api_get", lambda endpoint, params=None: [])
-    monkeypatch.setattr(
-        metadati.people,
-        "api_patch",
-        lambda *args: pytest.fail("a new person should not be patched"),
-    )
-    monkeypatch.setattr(
-        metadati.people, "get_or_create_timespan", fake_get_or_create_timespan
-    )
+    monkeypatch.setattr(metadati.people, "api_patch", lambda *args: pytest.fail("a new person should not be patched"))
+    monkeypatch.setattr(metadati.people, "get_or_create_timespan", fake_get_or_create_timespan)
     monkeypatch.setattr(metadati.people, "api_post", fake_post)
 
     person_id = metadati.get_or_create_person(
@@ -628,7 +483,7 @@ def test_get_or_create_person_creates_person_with_identifier_and_lifespan(
                 "gender": "male",
                 "lifespan": 3,
             },
-        ),
+        )
     ]
 
 
@@ -649,26 +504,16 @@ def test_get_or_create_location_links_region_chain(monkeypatch):
         calls.append(("patch", endpoint, obj_id, payload))
 
     monkeypatch.setattr(metadati.places, "_location_workbook_cache", None)
+    monkeypatch.setattr(metadati.places, "load_locations_db", lambda enrich_coordinates=True: {})
     monkeypatch.setattr(
-        metadati.places,
-        "load_locations_db",
-        lambda enrich_coordinates=True: {},
-    )
-    monkeypatch.setattr(
-        metadati.places,
-        "get_or_create_location_point",
-        lambda name, wikidata_qid=None, locations_db=None: 77,
+        metadati.places, "get_or_create_location_point", lambda name, wikidata_qid=None, locations_db=None: 77
     )
     monkeypatch.setattr(metadati.places, "api_get", fake_get)
     monkeypatch.setattr(metadati.places, "api_post", fake_post)
     monkeypatch.setattr(metadati.places, "api_patch", fake_patch)
 
     location_id = metadati.get_or_create_location(
-        {
-            "name": "Frankfurt an der Oder",
-            "wikidata_id": None,
-            "regions": ["Deutsches Reich", "Brandenburg"],
-        }
+        {"name": "Frankfurt an der Oder", "wikidata_id": None, "regions": ["Deutsches Reich", "Brandenburg"]}
     )
 
     assert location_id == 77
@@ -688,9 +533,7 @@ def test_maybe_update_person_place_sets_an_empty_birth_place(monkeypatch):
     def fake_patch(endpoint, obj_id, payload):
         patches.append((endpoint, obj_id, payload))
 
-    monkeypatch.setattr(
-        metadati.places, "api_get", lambda endpoint, params=None: {"id": 7}
-    )
+    monkeypatch.setattr(metadati.places, "api_get", lambda endpoint, params=None: {"id": 7})
     monkeypatch.setattr(metadati.places, "api_patch", fake_patch)
 
     metadati._maybe_update_person_place(7, "birth_place", 77, "Frankfurt an der Oder")
@@ -717,11 +560,7 @@ def test_maybe_update_lifespan_fills_missing_lifespan_with_new_timespan(monkeypa
         return {"id": 9}
 
     monkeypatch.setattr(api_client.SESSION, "get", lambda url: Response())
-    monkeypatch.setattr(
-        api_client.SESSION,
-        "patch",
-        lambda url, json: patches.append((url, json)),
-    )
+    monkeypatch.setattr(api_client.SESSION, "patch", lambda url, json: patches.append((url, json)))
     monkeypatch.setattr(metadati.timespans, "_timespan_cache", {})
     monkeypatch.setattr(metadati.timespans, "api_get", fake_get)
     monkeypatch.setattr(metadati.timespans, "api_post", fake_post)

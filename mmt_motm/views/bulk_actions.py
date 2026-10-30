@@ -28,8 +28,8 @@ class BulkMixin:
                 status=status.HTTP_400_BAD_REQUEST,
             )
         lookup = self.bulk_lookup_field
-        model = self.get_queryset().model
-        serializer_cls = self.get_serializer_class()
+        model = self.get_queryset().model  # ty: ignore[unresolved-attribute]  # mixin host provides get_queryset
+        serializer_cls = self.get_serializer_class()  # ty: ignore[unresolved-attribute]  # mixin host provides serializer
 
         created, updated, errors = [], [], []
         with transaction.atomic():
@@ -77,8 +77,8 @@ class BulkMixin:
                 {"detail": "'items' must be a non-empty list."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        model = self.get_queryset().model
-        serializer_cls = self.get_serializer_class()
+        model = self.get_queryset().model  # ty: ignore[unresolved-attribute]  # mixin host provides get_queryset
+        serializer_cls = self.get_serializer_class()  # ty: ignore[unresolved-attribute]  # mixin host provides serializer
 
         updated, errors = [], []
         with transaction.atomic():
@@ -115,7 +115,7 @@ class BulkMixin:
                 {"detail": "'items' must be a non-empty list."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        serializer_cls = self.get_serializer_class()
+        serializer_cls = self.get_serializer_class()  # ty: ignore[unresolved-attribute]  # mixin host provides serializer
         created, errors = [], []
         with transaction.atomic():
             for idx, item in enumerate(items):

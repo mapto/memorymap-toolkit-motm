@@ -9,13 +9,7 @@ from datetime import date
 
 import pytest
 
-from timespan import (
-    NAMED_PERIODS,
-    Timespan,
-    parse_date,
-    parse_date_range,
-    parse_timespan,
-)
+from timespan import NAMED_PERIODS, Timespan, parse_date, parse_date_range, parse_timespan
 
 
 def _bounds(span):
@@ -73,12 +67,7 @@ class TestParseTimespanRanges:
             ("1938-194?", date(1938, 1, 1), date(1949, 12, 31), "estimated"),
             ("ca. 1929–1935", date(1929, 1, 1), date(1935, 12, 31), "estimated"),
             ("1932/Januar 1933", date(1932, 1, 1), date(1933, 1, 31), "estimated"),
-            (
-                "Ende 1942- Mai 1945",
-                date(1942, 12, 31),
-                date(1945, 5, 31),
-                "estimated",
-            ),
+            ("Ende 1942- Mai 1945", date(1942, 12, 31), date(1945, 5, 31), "estimated"),
         ],
     )
     def test_range_spans_both_sides(self, raw, start, end, certainty):
@@ -179,10 +168,7 @@ class TestParseDateRange:
         """A range returns its start, and a year-only end falls on 1 January."""
         assert parse_date_range(raw) == expected
 
-    @pytest.mark.parametrize(
-        ("raw", "expected"),
-        [("19.6.1922", ("1922-06-19", None)), ("1942", ("1942-01-01", None))],
-    )
+    @pytest.mark.parametrize(("raw", "expected"), [("19.6.1922", ("1922-06-19", None)), ("1942", ("1942-01-01", None))])
     def test_single_date_has_no_end(self, raw, expected):
         """A single date returns its start and None, since no end is implied."""
         assert parse_date_range(raw) == expected

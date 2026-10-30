@@ -63,11 +63,7 @@ SELF_MENTION_RE = re.compile(r"_self\s*$", re.IGNORECASE)
 # as an editorial priority rank instead of the raw color name: gelb (yellow
 # highlight) is most important, cyan is secondary, ohne (no highlight) is
 # least important. A value outside this map (including blank) has no priority.
-CLASSIFICATION_PRIORITY = {
-    "gelb": 1,
-    "cyan": 2,
-    "ohne": 3,
-}
+CLASSIFICATION_PRIORITY = {"gelb": 1, "cyan": 2, "ohne": 3}
 
 
 def resolve_priority(raw_classification) -> int | None:
@@ -130,11 +126,7 @@ def load_person_map() -> dict[str, int]:
     row. An identifier that is not in the map leaves the link empty, with no
     error.
     """
-    return {
-        person["identifier"]: person["id"]
-        for person in api_get("persons")
-        if person.get("identifier")
-    }
+    return {person["identifier"]: person["id"] for person in api_get("persons") if person.get("identifier")}
 
 
 def load_interview_map() -> dict[str, int]:
@@ -218,10 +210,7 @@ def detect_quote_language(quote: str) -> str | None:
 
 
 def resolve_people_mentioned(
-    row: dict,
-    mentioned: str,
-    person_map: dict[str, int],
-    interviewee_map: dict[str, int],
+    row: dict, mentioned: str, person_map: dict[str, int], interviewee_map: dict[str, int]
 ) -> int | None:
     """Resolve the ``mentioned_persons`` cell to a single Person ID.
 
@@ -233,11 +222,7 @@ def resolve_people_mentioned(
     Interview's interviewee via ``interviewee_map``. Other role labels
     (mother, father, ...) have no Person record and are dropped.
     """
-    tokens = [
-        token.strip()
-        for token in mentioned.replace("\n", ",").split(",")
-        if token.strip()
-    ]
+    tokens = [token.strip() for token in mentioned.replace("\n", ",").split(",") if token.strip()]
     if not tokens:
         return None
     person_id = person_map.get(tokens[0])
@@ -251,9 +236,7 @@ def resolve_people_mentioned(
 
 
 def build_extraction_payload(
-    row: dict,
-    person_map: dict[str, int],
-    interviewee_map: dict[str, int] | None = None,
+    row: dict, person_map: dict[str, int], interviewee_map: dict[str, int] | None = None
 ) -> dict | None:
     """Build one Extraction payload, excluding its Interview foreign key.
 
@@ -286,9 +269,7 @@ def build_extraction_payload(
 
     mentioned = clean_str(row["mentioned_persons"])
     if mentioned:
-        person_id = resolve_people_mentioned(
-            row, mentioned, person_map, interviewee_map or {}
-        )
+        person_id = resolve_people_mentioned(row, mentioned, person_map, interviewee_map or {})
         if person_id:
             payload["people_mentioned"] = person_id
 
@@ -304,9 +285,7 @@ def build_extraction_payload(
 
 
 def prepare_belege_payloads(
-    rows: list[dict],
-    person_map: dict[str, int],
-    interviewee_map: dict[str, int] | None = None,
+    rows: list[dict], person_map: dict[str, int], interviewee_map: dict[str, int] | None = None
 ) -> tuple[list[dict], list[tuple[str | None, dict]]]:
     """Prepare Interview payloads and citation payloads separately.
 
@@ -333,8 +312,7 @@ def prepare_belege_payloads(
 
 
 def attach_interview_ids(
-    prepared_payloads: list[tuple[str | None, dict]],
-    interview_map: dict[str, int],
+    prepared_payloads: list[tuple[str | None, dict]], interview_map: dict[str, int]
 ) -> tuple[list[dict], list[str]]:
     """Add Interview foreign keys to prepared citations and report misses.
 
@@ -355,10 +333,7 @@ def attach_interview_ids(
             if interview_id:
                 payload["interview"] = interview_id
             else:
-                errors.append(
-                    f"citation {payload['identifier']}: "
-                    f"Interview {archive_id} was not created"
-                )
+                errors.append(f"citation {payload['identifier']}: Interview {archive_id} was not created")
         payloads.append(payload)
     return payloads, errors
 
@@ -381,16 +356,10 @@ def bulk_upsert_extractions(payloads: list[dict]) -> tuple[list[int], list[str]]
     for start in range(0, len(payloads), 200):
         try:
             response = api_bulk_upsert("extractions", payloads[start : start + 200])
-            imported_items = [
-                *response.get("created_items", []),
-                *response.get("updated_items", []),
-            ]
-            results.extend(
-                item["id"] for item in imported_items if item.get("id") is not None
-            )
+            imported_items = [*response.get("created_items", []), *response.get("updated_items", [])]
+            results.extend(item["id"] for item in imported_items if item.get("id") is not None)
             errors.extend(
-                f"bulk item {item.get('index', '?')}: {item.get('error', item)}"
-                for item in response.get("errors", [])
+                f"bulk item {item.get('index', '?')}: {item.get('error', item)}" for item in response.get("errors", [])
             )
         except Exception as exc:
             errors.append(f"bulk batch {start}: {exc}")
@@ -417,9 +386,7 @@ def import_belege(xlsx_path: str | Path, sheet_name: str = "Belege") -> list[int
     person_map = load_person_map()
     interview_map = load_interview_map()
     interviewee_map = load_interview_interviewee_map()
-    interview_payloads, prepared_payloads = prepare_belege_payloads(
-        rows, person_map, interviewee_map
-    )
+    interview_payloads, prepared_payloads = prepare_belege_payloads(rows, person_map, interviewee_map)
 
     created_interviews, errors = upsert_interviews(interview_payloads)
     interview_map.update(created_interviews)
