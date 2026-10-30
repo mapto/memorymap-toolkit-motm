@@ -22,88 +22,85 @@ BASE_DIR = Path(__file__).ancestor(3)
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
-    'django.contrib.gis',
-    'django.contrib.postgres',
-    'django.forms',
-    'django.contrib.sitemaps',
-    'corsheaders',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.gis",
+    "django.contrib.postgres",
+    "django.forms",
+    "django.contrib.sitemaps",
+    "corsheaders",
     # Constance
-    'constance.backends.database',
+    "constance.backends.database",
     # Memory Map Toolkit
-    'mmt_map',
-    'mmt_pages',
-    'mmt_api',
-    'mmt_motm',
+    "mmt_map",
+    "mmt_pages",
+    "mmt_api",
+    "mmt_motm",
     # 3rd Party
-    'parler',
-    'easy_thumbnails',
-    'rest_framework',
-    'rest_framework_gis',
-    'drf_spectacular',
-    'filer',
-    'mptt',
-    'ckeditor',
-    'ckeditor_uploader',
-    'constance',
-    'debug_toolbar',
-    'taggit',
-    'analytical',
-    'django_extensions',
-    'dbbackup',
+    "parler",
+    "easy_thumbnails",
+    "rest_framework",
+    "rest_framework_gis",
+    "drf_spectacular",
+    "filer",
+    "mptt",
+    "ckeditor",
+    "ckeditor_uploader",
+    "constance",
+    "debug_toolbar",
+    "taggit",
+    "analytical",
+    "django_extensions",
+    "dbbackup",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
-    'memorymap_toolkit.custom_middlewares.MultipleProxyMiddleware',
-    'django.middleware.locale.LocaleMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "memorymap_toolkit.custom_middlewares.MultipleProxyMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "debug_toolbar.middleware.DebugToolbarMiddleware",
     # 'memorymap_toolkit.custom_middlewares.MediaURLMiddleware', // Move to frontend environment variable
 ]
 
-ROOT_URLCONF = 'memorymap_toolkit.urls'
+ROOT_URLCONF = "memorymap_toolkit.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR.child('templates')],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-                'memorymap_toolkit.context_processors.site_settings'
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR.child("templates")],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "memorymap_toolkit.context_processors.site_settings",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'memorymap_toolkit.wsgi.application'
-
-
-
+WSGI_APPLICATION = "memorymap_toolkit.wsgi.application"
 
 
 # Caching. The dynamically-created map tiles are cached using memcached so the load on the database isn't too heavy for larger maps
 
 CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.memcached.MemcachedCache',
-        'LOCATION': '127.0.0.1:11211',
+    "default": {
+        "BACKEND": "django.core.cache.backends.memcached.MemcachedCache",
+        "LOCATION": "127.0.0.1:11211",
     }
 }
 
@@ -112,16 +109,16 @@ CACHES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -129,19 +126,19 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/3.0/topics/i18n/
 
-LANGUAGE_CODE = 'en'
+LANGUAGE_CODE = "en"
 
 LANGUAGES = [
-    ('en', 'English'),
-    ('de', 'Deutsch'),
-    ('it', 'Italiano'),
+    ("en", "English"),
+    ("de", "Deutsch"),
+    ("it", "Italiano"),
 ]
 
 LOCALE_PATHS = [
-    BASE_DIR.child('locale'),
+    BASE_DIR.child("locale"),
 ]
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "UTC"
 
 USE_I18N = True
 
@@ -156,154 +153,264 @@ SITE_ID = 1
 # Concepts, Interviews, map features, pages, etc.)
 PARLER_LANGUAGES = {
     SITE_ID: (
-        {'code': 'en'},
-        {'code': 'de'},
-        {'code': 'it'},
+        {"code": "en"},
+        {"code": "de"},
+        {"code": "it"},
     ),
-    'default': {
-        'fallbacks': ['en'],
-        'hide_untranslated': False,
-    }
+    "default": {
+        "fallbacks": ["en"],
+        "hide_untranslated": False,
+    },
 }
 
-PARLER_DEFAULT_LANGUAGE_CODE = 'en'
+PARLER_DEFAULT_LANGUAGE_CODE = "en"
 
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.0/howto/static-files/
 
-STATIC_URL = '/static/'
+STATIC_URL = "/static/"
 
-STATIC_ROOT = BASE_DIR.child('static')
+STATIC_ROOT = BASE_DIR.child("static")
 
 STATICFILES_DIRS = [
-    BASE_DIR.child('project_static'),
+    BASE_DIR.child("project_static"),
 ]
 
 # Media Settings
 
-MEDIA_ROOT = BASE_DIR.child('media')
-MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR.child("media")
+MEDIA_URL = "/media/"
 
 
 # Forms (for custom map widget)
 
-FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 
-DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 ### App-Specific Settings ###
 
 # Django-ckeditor Settings
 
-CKEDITOR_UPLOAD_PATH = 'uploads/'
+CKEDITOR_UPLOAD_PATH = "uploads/"
 
-CKEDITOR_JQUERY_URL = 'https://ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js'
+CKEDITOR_JQUERY_URL = "https://ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js"
 
 CKEDITOR_CONFIGS = {
-    'default': {
-        'toolbar': 'Custom',
-        'toolbar_Custom': [
-            ['Format', 'Bold', 'Italic', 'Underline'],
-            ['BulletedList', 'Blockquote'],
-            ['Link', 'Unlink', 'Anchor'],
-            ['Image', 'Table', 'HorizontalRule', 'SpecialChar', 'Iframe'],
-            ['RemoveFormat', 'Source']
-        ]
+    "default": {
+        "toolbar": "Custom",
+        "toolbar_Custom": [
+            ["Format", "Bold", "Italic", "Underline"],
+            ["BulletedList", "Blockquote"],
+            ["Link", "Unlink", "Anchor"],
+            ["Image", "Table", "HorizontalRule", "SpecialChar", "Iframe"],
+            ["RemoveFormat", "Source"],
+        ],
     }
 }
 
 # Easy Thumbnails
 
 THUMBNAIL_ALIASES = {
-    '': {
-        'site_small': {'size': (300, 200), 'crop': 'smart', 'upscale': True},
-        'banner': {'size': (1200, 700), 'scale': True, 'upscale': True},
-        'hover_thumb': {'size': (100, 100), 'crop': 'smart', 'upscale': True},
+    "": {
+        "site_small": {"size": (300, 200), "crop": "smart", "upscale": True},
+        "banner": {"size": (1200, 700), "scale": True, "upscale": True},
+        "hover_thumb": {"size": (100, 100), "crop": "smart", "upscale": True},
     },
 }
 
 # Constance
 
-CONSTANCE_BACKEND = 'constance.backends.database.DatabaseBackend'
+CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 
 CONSTANCE_ADDITIONAL_FIELDS = {
-    'image_field': ['django.forms.ImageField', {}],
-    'file_field': ['django.forms.FileField', {}],
-    'layer_widget_select': ['django.forms.fields.ChoiceField', {
-        'widget': 'django.forms.Select',
-        'choices': (("RADIO", "Radio"), ("CHECKBOX", "Checkbox"), ("SLIDER", "Slider"))
-    }],
-    'maptiler_style_select': ['django.forms.fields.ChoiceField', {
-        'widget': 'django.forms.Select',
-        'choices': (
-            ("https://api.maptiler.com/maps/positron/style.json", "Positron"), 
-            ("https://api.maptiler.com/maps/landscape/style.json", "Landscape"),
-            ("https://api.maptiler.com/maps/streets-v2/style.json", "Streets"),
-            ("https://api.maptiler.com/maps/dataviz/style.json", "Dataviz"),
-            ("https://api.maptiler.com/maps/topo-v2/style.json", 'Topo'),
-            ("https://api.maptiler.com/maps/uk-openzoomstack-night/style.json", 'UK OpenZoomStack Night')
-        )
-    }]
+    "image_field": ["django.forms.ImageField", {}],
+    "file_field": ["django.forms.FileField", {}],
+    "layer_widget_select": [
+        "django.forms.fields.ChoiceField",
+        {
+            "widget": "django.forms.Select",
+            "choices": (
+                ("RADIO", "Radio"),
+                ("CHECKBOX", "Checkbox"),
+                ("SLIDER", "Slider"),
+            ),
+        },
+    ],
+    "maptiler_style_select": [
+        "django.forms.fields.ChoiceField",
+        {
+            "widget": "django.forms.Select",
+            "choices": (
+                ("https://api.maptiler.com/maps/positron/style.json", "Positron"),
+                ("https://api.maptiler.com/maps/landscape/style.json", "Landscape"),
+                ("https://api.maptiler.com/maps/streets-v2/style.json", "Streets"),
+                ("https://api.maptiler.com/maps/dataviz/style.json", "Dataviz"),
+                ("https://api.maptiler.com/maps/topo-v2/style.json", "Topo"),
+                (
+                    "https://api.maptiler.com/maps/uk-openzoomstack-night/style.json",
+                    "UK OpenZoomStack Night",
+                ),
+            ),
+        },
+    ],
 }
 
 CONSTANCE_CONFIG = {
-    'SITE_TITLE': ('Minors on the Move', 'The name of your site'),
-    'SITE_SUBTITLE': ('Mapping forced migration from Nazism and its testimonies', 'The subtitle of your site'),
-    'MEDIA_URL': ('/media/', 'The media URL. Change to the full path (including URL) if you are using the next.js frontend'),
-    'LOGO_IMAGE': ('default.png', 'You can upload an image to display in the menu bar here', 'image_field'),
-    'MAP_CENTER_LATITUDE': (48.0, 'The latitude of the centre point of the map'),
-    'MAP_CENTER_LONGITUDE': (10.0, 'The longitude of the centre point of the map'),
-    'BOUNDS_SW_LATITUDE': (0.0, 'The latitude of the south-west corner of the map'),
-    'BOUNDS_SW_LONGITUDE': (0.0, 'The longitude of the south-west corner of the map'),
-    'BOUNDS_NE_LATITUDE': (0.0, 'The latitude of the north-east corner of the map'),
-    'BOUNDS_NE_LONGITUDE': (0.0, 'The longitude of the south-east corner of the map'),
-    'ZOOM': (4, 'The default zoom level of the map'),
-    'MIN_ZOOM': (4, 'The lowest zoom level of the map'),
-    'MAX_ZOOM': (13, 'The highest zoom level of the map'),
-    'BASE_MAP_STYLE_URL': ('https://api.maptiler.com/maps/landscape-v4/style.json', 'URL to a MapboxGL Map style. If using maps hosted with MapBox, use the style API as documented here: https://docs.mapbox.com/api/maps/#retrieve-a-style'),
-    'BASE_MAP_STYLE_FILE': ('default.json', 'As an alternative to a MapboxGL style link, you can also upload a MapBoxGL StyleJson file to customise the look of your base map. Uploading a file will override the BASE_MAP_STYLE_URL setting.', 'file_field'),
-    'MAPTILER_KEY': ('', 'The default map style uses Ordnance Survey Open Zoomstack tiles hosted with Maptiler Cloud. To use these, you need to sign up for a free account at https://www.maptiler.com/cloud/ and put your user key here'),
-    'MAPBOX_KEY': ('', 'If you have uploaded a map style file created in MapBox, put your key here'),
-    'SCALE': ('metric', 'The units to use for the map scale widget'),
-    'PITCH': (0, 'The pitch of the map viewport'),
-    'BEARING': (0, 'The bearing of the map viewport'),
-    'WELCOME_MESSAGE': ('Welcome to MemoryMapper', 'The message that displays when the site loads'),
-    'SITE_METADATA': ('', 'Metadata in json-ld format. Adding this will improve the visibility of your site in search results'),
-    'SWITCHABLE_LAYERS': ('', 'A comma-separated list of map layer IDs from your map style. This will allow visitors to your site to switch layers on and off from the menu bar. Particularly useful if you are using raster layers, for example for showing historic maps.'),
-    'CUSTOM_CSS': ('default.css', 'Upload a css file to customise the look of your Memory Map', 'file_field'),
-    'FEATURE_LABEL_FONT': ('Open Sans Regular', 'The font to use for the interactive feature labels. Make sure this is in your map style\'s font stack (see https://docs.mapbox.com/mapbox-gl-js/style-spec/glyphs/)'),
-    'CACHE_TIMEOUT': (0, 'If you have a large number of interactive features and heavy site traffic, you can optionally cache them to reduce load on the database, at the expense of having changes to your map visible on the website immediately. This setting determines the number of minutes the tiles are cached for.'),
-    'MAPBOX_VERSION': ('v1.11.0', 'The version of the MapboxGL library you want to use to display your map. Versions above v1.11.0 hosted by Mapbox require a Mapbox key.'),
-    'LAYERS_MENU_TITLE': ('Themes', 'The name of the switchable layers menu.'),
-    'SHOW_AUDIO_PLAYER_TITLES': (True, 'Whether or not audio player titles are visible. Useful if your audio has the same title as the map feature that it\'s attached to.'),
-    'HOVER_THUMBNAILS': (True, 'Whether image thumbnails are shown on hovering over a map feature'),
-    'MAP_LAYER_WIDGET': ('CHECKBOX', 'Map layer widget type', 'layer_widget_select'),
-    'MAPTILER_STYLE': ("https://api.maptiler.com/maps/positron/style.json", 'Maptiler Style (for revised front end)', 'maptiler_style_select'),
-    'SHOW_TERRAIN': (False, 'Whether to show terrain elevation on the map'),
-    'TERRAIN_EXAGGERATION': (1, 'The degree to which terrain is exaggerated (if shown)')
+    "SITE_TITLE": ("Minors on the Move", "The name of your site"),
+    "SITE_SUBTITLE": (
+        "Mapping forced migration from Nazism and its testimonies",
+        "The subtitle of your site",
+    ),
+    "MEDIA_URL": (
+        "/media/",
+        "The media URL. Change to the full path (including URL) if you are using the next.js frontend",
+    ),
+    "LOGO_IMAGE": (
+        "default.png",
+        "You can upload an image to display in the menu bar here",
+        "image_field",
+    ),
+    "MAP_CENTER_LATITUDE": (48.0, "The latitude of the centre point of the map"),
+    "MAP_CENTER_LONGITUDE": (10.0, "The longitude of the centre point of the map"),
+    "BOUNDS_SW_LATITUDE": (0.0, "The latitude of the south-west corner of the map"),
+    "BOUNDS_SW_LONGITUDE": (0.0, "The longitude of the south-west corner of the map"),
+    "BOUNDS_NE_LATITUDE": (0.0, "The latitude of the north-east corner of the map"),
+    "BOUNDS_NE_LONGITUDE": (0.0, "The longitude of the south-east corner of the map"),
+    "ZOOM": (4, "The default zoom level of the map"),
+    "MIN_ZOOM": (4, "The lowest zoom level of the map"),
+    "MAX_ZOOM": (13, "The highest zoom level of the map"),
+    "BASE_MAP_STYLE_URL": (
+        "https://api.maptiler.com/maps/landscape-v4/style.json",
+        "URL to a MapboxGL Map style. If using maps hosted with MapBox, use the style API as documented here: https://docs.mapbox.com/api/maps/#retrieve-a-style",
+    ),
+    "BASE_MAP_STYLE_FILE": (
+        "default.json",
+        "As an alternative to a MapboxGL style link, you can also upload a MapBoxGL StyleJson file to customise the look of your base map. Uploading a file will override the BASE_MAP_STYLE_URL setting.",
+        "file_field",
+    ),
+    "MAPTILER_KEY": (
+        "",
+        "The default map style uses Ordnance Survey Open Zoomstack tiles hosted with Maptiler Cloud. To use these, you need to sign up for a free account at https://www.maptiler.com/cloud/ and put your user key here",
+    ),
+    "MAPBOX_KEY": (
+        "",
+        "If you have uploaded a map style file created in MapBox, put your key here",
+    ),
+    "SCALE": ("metric", "The units to use for the map scale widget"),
+    "PITCH": (0, "The pitch of the map viewport"),
+    "BEARING": (0, "The bearing of the map viewport"),
+    "WELCOME_MESSAGE": (
+        "Welcome to MemoryMapper",
+        "The message that displays when the site loads",
+    ),
+    "SITE_METADATA": (
+        "",
+        "Metadata in json-ld format. Adding this will improve the visibility of your site in search results",
+    ),
+    "SWITCHABLE_LAYERS": (
+        "",
+        "A comma-separated list of map layer IDs from your map style. This will allow visitors to your site to switch layers on and off from the menu bar. Particularly useful if you are using raster layers, for example for showing historic maps.",
+    ),
+    "CUSTOM_CSS": (
+        "default.css",
+        "Upload a css file to customise the look of your Memory Map",
+        "file_field",
+    ),
+    "FEATURE_LABEL_FONT": (
+        "Open Sans Regular",
+        "The font to use for the interactive feature labels. Make sure this is in your map style's font stack (see https://docs.mapbox.com/mapbox-gl-js/style-spec/glyphs/)",
+    ),
+    "CACHE_TIMEOUT": (
+        0,
+        "If you have a large number of interactive features and heavy site traffic, you can optionally cache them to reduce load on the database, at the expense of having changes to your map visible on the website immediately. This setting determines the number of minutes the tiles are cached for.",
+    ),
+    "MAPBOX_VERSION": (
+        "v1.11.0",
+        "The version of the MapboxGL library you want to use to display your map. Versions above v1.11.0 hosted by Mapbox require a Mapbox key.",
+    ),
+    "LAYERS_MENU_TITLE": ("Themes", "The name of the switchable layers menu."),
+    "SHOW_AUDIO_PLAYER_TITLES": (
+        True,
+        "Whether or not audio player titles are visible. Useful if your audio has the same title as the map feature that it's attached to.",
+    ),
+    "HOVER_THUMBNAILS": (
+        True,
+        "Whether image thumbnails are shown on hovering over a map feature",
+    ),
+    "MAP_LAYER_WIDGET": ("CHECKBOX", "Map layer widget type", "layer_widget_select"),
+    "MAPTILER_STYLE": (
+        "https://api.maptiler.com/maps/positron/style.json",
+        "Maptiler Style (for revised front end)",
+        "maptiler_style_select",
+    ),
+    "SHOW_TERRAIN": (False, "Whether to show terrain elevation on the map"),
+    "TERRAIN_EXAGGERATION": (
+        1,
+        "The degree to which terrain is exaggerated (if shown)",
+    ),
 }
 
 
 CONSTANCE_CONFIG_FIELDSETS = {
-    'Site Settings': ('SITE_TITLE', 'SITE_SUBTITLE', 'LOGO_IMAGE', 'MEDIA_URL', 'WELCOME_MESSAGE', 'CUSTOM_CSS', 'LAYERS_MENU_TITLE', 'SHOW_AUDIO_PLAYER_TITLES', 'SITE_METADATA', 'CACHE_TIMEOUT', 'HOVER_THUMBNAILS'),
-    'Map Settings': ('MAP_CENTER_LATITUDE', 'MAP_CENTER_LONGITUDE', 'BOUNDS_SW_LATITUDE', 'BOUNDS_SW_LONGITUDE',  'BOUNDS_NE_LATITUDE', 'BOUNDS_NE_LONGITUDE', 'ZOOM', 'MIN_ZOOM', 'MAX_ZOOM', 'SCALE', 'PITCH', 'BEARING', 'MAPBOX_VERSION'),
-    'Map Style': ('BASE_MAP_STYLE_URL', 'MAPTILER_KEY', 'MAPBOX_KEY', 'SWITCHABLE_LAYERS', 'MAP_LAYER_WIDGET', 'FEATURE_LABEL_FONT', 'BASE_MAP_STYLE_FILE', 'MAPTILER_STYLE', 'SHOW_TERRAIN', 'TERRAIN_EXAGGERATION')
+    "Site Settings": (
+        "SITE_TITLE",
+        "SITE_SUBTITLE",
+        "LOGO_IMAGE",
+        "MEDIA_URL",
+        "WELCOME_MESSAGE",
+        "CUSTOM_CSS",
+        "LAYERS_MENU_TITLE",
+        "SHOW_AUDIO_PLAYER_TITLES",
+        "SITE_METADATA",
+        "CACHE_TIMEOUT",
+        "HOVER_THUMBNAILS",
+    ),
+    "Map Settings": (
+        "MAP_CENTER_LATITUDE",
+        "MAP_CENTER_LONGITUDE",
+        "BOUNDS_SW_LATITUDE",
+        "BOUNDS_SW_LONGITUDE",
+        "BOUNDS_NE_LATITUDE",
+        "BOUNDS_NE_LONGITUDE",
+        "ZOOM",
+        "MIN_ZOOM",
+        "MAX_ZOOM",
+        "SCALE",
+        "PITCH",
+        "BEARING",
+        "MAPBOX_VERSION",
+    ),
+    "Map Style": (
+        "BASE_MAP_STYLE_URL",
+        "MAPTILER_KEY",
+        "MAPBOX_KEY",
+        "SWITCHABLE_LAYERS",
+        "MAP_LAYER_WIDGET",
+        "FEATURE_LABEL_FONT",
+        "BASE_MAP_STYLE_FILE",
+        "MAPTILER_STYLE",
+        "SHOW_TERRAIN",
+        "TERRAIN_EXAGGERATION",
+    ),
 }
 
 # Django Debug Toolbar
 
 INTERNAL_IPS = [
-    '127.0.0.1',
-    '10.0.2.15',
-    '10.0.2.2',
+    "127.0.0.1",
+    "10.0.2.15",
+    "10.0.2.2",
 ]
 
 # Django Extensions
 
 NOTEBOOK_ARGUMENTS = [
-    '--ip', '0.0.0.0',
-    '--port', '8001',
+    "--ip",
+    "0.0.0.0",
+    "--port",
+    "8001",
 ]
 
 # Django REST Framework
@@ -311,41 +418,43 @@ NOTEBOOK_ARGUMENTS = [
 REST_FRAMEWORK = {
     # Use Django's standard `django.contrib.auth` permissions,
     # or allow read-only access for unauthenticated users.
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly'
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticatedOrReadOnly"
     ],
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+        "rest_framework.renderers.BrowsableAPIRenderer",
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.LimitOffsetPagination',
-    'PAGE_SIZE': 1,
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 1,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Memory Map Toolkit – MoTM API',
-    'DESCRIPTION': 'REST API for Persons, Locations, Relationships, Interviews, and Events.',
-    'VERSION': '1.0.0',
+    "TITLE": "Memory Map Toolkit – MoTM API",
+    "DESCRIPTION": "REST API for Persons, Locations, Relationships, Interviews, and Events.",
+    "VERSION": "1.0.0",
 }
 
 
 # CORS
 
-#CORS_ALLOWED_ORIGINS = [
+# CORS_ALLOWED_ORIGINS = [
 #    'http://192.168.0.1', # dev machine host
-#]
+# ]
 
 CORS_ALLOW_ALL_ORIGINS = True
 
 # Forward the https scheme correctly to Django if behind a reverse proxy. In .env set 'HTTP_X_FORWARDED_PROTO' to 'True'
-if os.environ.get('HTTP_X_FORWARDED_PROTO') == 'True': # Environment variables are strings...
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if (
+    os.environ.get("HTTP_X_FORWARDED_PROTO") == "True"
+):  # Environment variables are strings...
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 else:
     SECURE_PROXY_SSL_HEADER = None
 
 
 # Django DB Backup
 
-DBBACKUP_STORAGE = 'django.core.files.storage.FileSystemStorage'
-DBBACKUP_STORAGE_OPTIONS = {'location': BASE_DIR.child('backups')}
+DBBACKUP_STORAGE = "django.core.files.storage.FileSystemStorage"
+DBBACKUP_STORAGE_OPTIONS = {"location": BASE_DIR.child("backups")}

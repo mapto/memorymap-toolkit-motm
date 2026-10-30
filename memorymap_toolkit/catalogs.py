@@ -30,7 +30,9 @@ def catalog_pgettext(domain, context, message, language_code=None):
 
     Falls back to ``message`` when no translation is available.
     """
-    language_code = language_code or translation.get_language() or settings.LANGUAGE_CODE
+    language_code = (
+        language_code or translation.get_language() or settings.LANGUAGE_CODE
+    )
     messages = _catalog(domain, language_code)
     contextual_key = f"{context}\x04{message}"
     return messages.get(contextual_key, message)
@@ -46,7 +48,9 @@ def localized_event_description(event, language_code=None):
 
 
 def localized_concept_label(concept, language_code=None):
-    language_code = language_code or translation.get_language() or settings.LANGUAGE_CODE
+    language_code = (
+        language_code or translation.get_language() or settings.LANGUAGE_CODE
+    )
     return concept.safe_translation_getter(
         "label",
         language_code=language_code,

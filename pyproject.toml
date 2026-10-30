@@ -42,3 +42,7 @@ dependencies = [
 [tool.uv]
 # Application, not a library: install dependencies only, do not build the project.
 package = false
+
+[tool.ruff.lint.per-file-ignores]
+# Django settings modules compose configuration via star imports by design.
+"memorymap_toolkit/settings/*.py" = ["F403", "F405"]

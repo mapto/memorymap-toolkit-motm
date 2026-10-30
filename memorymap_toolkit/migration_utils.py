@@ -8,6 +8,7 @@ replaying migration history, but that base class is not otherwise recorded
 anywhere in the migration graph. This operation patches the model's recorded
 bases in the migration state (it has no effect on the database schema).
 """
+
 from django.db.migrations.operations.base import Operation
 
 
