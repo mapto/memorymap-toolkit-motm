@@ -46,7 +46,12 @@ def parse_mermaid_occurrences(path: str | Path) -> tuple[TaxonomyOccurrence, ...
             top_level = parent.top_level
             occurrence_path = parent.path + (label,)
         occurrences.append(
-            TaxonomyOccurrence(label=label, parent_index=parent_index, top_level=top_level, path=occurrence_path)
+            TaxonomyOccurrence(
+                label=label,
+                parent_index=parent_index,
+                top_level=top_level,
+                path=occurrence_path,
+            )
         )
         stack.append((indent, len(occurrences) - 1))
 

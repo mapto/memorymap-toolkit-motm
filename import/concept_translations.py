@@ -30,7 +30,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 import psycopg2
 
@@ -39,69 +42,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DOTENV = ROOT / ".env"
 DEFAULT_LOCALE_ROOT = ROOT / "locale"
 TRANSLATION_TABLE = "mmt_motm_concept_translation"
-
-GERMAN_CODE_LABELS = {
-    "alte_heimat": "Alte Heimat",
-    "erinnerungsort": "Erinnerungsort",
-    "neue_heimat": "Neue Heimat",
-    "ort_der_zeit": "Ort der Zeit",
-    "reise_zurueck": "Reise zurück",
-}
-
-ENGLISH_CODE_LABELS = {
-    "arrest": "Arrest",
-    "birth": "Birth",
-    "death": "Death",
-    "deportation": "Deportation",
-    "education": "Education",
-    "emigration_transit": "Emigration transit",
-    "farewell": "Farewell",
-    "forced_designation": "Forced designation",
-    "forced_eviction": "Forced eviction",
-    "immigration": "Immigration",
-    "marriage": "Marriage",
-    "memorial_gedenkbuch_berlin": "Memorial Gedenkbuch Berlin",
-    "memorial_gedenkbuch_bundesarchiv": "Memorial Gedenkbuch Bundesarchiv",
-    "memorial_stolperstein": "Memorial Stolperstein",
-    "memorial_street_name": "Memorial street name",
-    "memorial_yad_vashem": "Memorial Yad Vashem",
-    "military_service": "Military service",
-    "murder": "Murder",
-    "notification": "Notification",
-    "residence": "Residence",
-    "residence_change": "Residence change",
-    "return_visit": "Return visit",
-    "return_visit_transit": "Return visit transit",
-    "train": "Train",
-    "transport_arrival": "Transport arrival",
-    "transport_departure": "Transport departure",
-    "work": "Work",
-}
-
-ENGLISH_LABELS = {"English", "Jewish Agency", "code-switching", "code switching", "administrative"}
-
-GERMAN_WORDS = {
-    "alte",
-    "als",
-    "auf",
-    "aus",
-    "bei",
-    "der",
-    "die",
-    "ein",
-    "eine",
-    "eltern",
-    "für",
-    "im",
-    "in",
-    "jüdische",
-    "mit",
-    "nach",
-    "neue",
-    "und",
-    "von",
-    "zu",
-}
 
 
 class ConceptTranslationError(RuntimeError):
@@ -113,6 +53,85 @@ class ConceptTranslationError(RuntimeError):
     bootstrap, and translation helpers raise it. The command-line entry
     points do not catch it, so a failure ends the run with a non-zero exit.
     """
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    """One concept's entry in a PO catalog.
+
+    ``msgid`` is the English label that identifies the entry in gettext, and
+    ``msgstr`` is the translation for the catalog's language. The entry is
+    frozen, so it cannot change after it is parsed or built.
+    """
+
+    msgid: str
+    msgstr: str
+
+
+# Language code to concept ID to entry, for the fixed English, German, and Italian set.
+Catalogs = dict[str, dict[int, CatalogEntry]]
+
+CONCEPT_LABELS_PATH = ROOT / "data" / "concept_translation_labels.json"
+
+
+def _load_concept_labels(
+    path: Path = CONCEPT_LABELS_PATH,
+) -> tuple[Mapping[str, str], Mapping[str, str], frozenset[str], frozenset[str]]:
+    """Read the label tables used by the source-language heuristics.
+
+    ``data/concept_translation_labels.json`` holds the German and English taxonomy
+    codes, the English labels, and the German stop words. The file must contain
+    exactly these four sections, and each has to hold strings only. A missing or
+    extra section, or a non-string entry, raises ``ConceptTranslationError`` before
+    any database work starts. Returns read-only maps for the two code tables and
+    frozensets for the two word lists, in that order.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    sections = {
+        "german_code_labels",
+        "english_code_labels",
+        "english_labels",
+        "german_words",
+    }
+    if not isinstance(data, dict) or set(data) != sections:
+        raise ConceptTranslationError(
+            f"{path}: expected exactly the sections {sorted(sections)}"
+        )
+
+    def label_map(name: str) -> Mapping[str, str]:
+        """Return one code table as a read-only map of strings."""
+        value = data[name]
+        if not isinstance(value, dict) or not all(
+            isinstance(key, str) and isinstance(item, str)
+            for key, item in value.items()
+        ):
+            raise ConceptTranslationError(
+                f"{path}: section {name!r} must map strings to strings"
+            )
+        return MappingProxyType(dict(value))
+
+    def word_set(name: str) -> frozenset[str]:
+        """Return one word list as a frozen set of strings."""
+        value = data[name]
+        if not isinstance(value, list) or not all(
+            isinstance(item, str) for item in value
+        ):
+            raise ConceptTranslationError(
+                f"{path}: section {name!r} must be a list of strings"
+            )
+        return frozenset(value)
+
+    return (
+        label_map("german_code_labels"),
+        label_map("english_code_labels"),
+        word_set("english_labels"),
+        word_set("german_words"),
+    )
+
+
+GERMAN_CODE_LABELS, ENGLISH_CODE_LABELS, ENGLISH_LABELS, GERMAN_WORDS = (
+    _load_concept_labels()
+)
 
 
 def load_dotenv(path: Path) -> dict[str, str]:
@@ -276,7 +295,7 @@ def _decode_po_value(value: str) -> str:
     return decoded
 
 
-def parse_po(path: Path) -> dict[int, dict[str, str]]:
+def parse_po(path: Path) -> dict[int, CatalogEntry]:
     """Read the concept entries from a generated PO catalog.
 
     The parser accepts only the small PO shape that ``write_po`` produces, so
@@ -284,9 +303,9 @@ def parse_po(path: Path) -> dict[int, dict[str, str]]:
     header, and entries without a ``concept:`` context are skipped. An
     unsupported line, a non-integer concept suffix, or a duplicate ID raises
     ``ConceptTranslationError`` so an import cannot target the wrong rows.
-    Returns a dict from concept ID to ``msgid`` and ``msgstr``.
+    Returns a dict from concept ID to ``CatalogEntry``.
     """
-    entries: dict[int, dict[str, str]] = {}
+    entries: dict[int, CatalogEntry] = {}
     current: dict[str, str] = {}
     active_field: str | None = None
 
@@ -303,10 +322,16 @@ def parse_po(path: Path) -> dict[int, dict[str, str]]:
             try:
                 concept_id = int(context.removeprefix("concept:"))
             except ValueError as error:
-                raise ConceptTranslationError(f"Invalid concept context in {path}: {context}") from error
+                raise ConceptTranslationError(
+                    f"Invalid concept context in {path}: {context}"
+                ) from error
             if concept_id in entries:
-                raise ConceptTranslationError(f"Duplicate concept {concept_id} in {path}")
-            entries[concept_id] = {"msgid": current.get("msgid", ""), "msgstr": current.get("msgstr", "")}
+                raise ConceptTranslationError(
+                    f"Duplicate concept {concept_id} in {path}"
+                )
+            entries[concept_id] = CatalogEntry(
+                msgid=current.get("msgid", ""), msgstr=current.get("msgstr", "")
+            )
         current = {}
 
     for raw_line in path.read_text(encoding="utf-8").splitlines():
@@ -363,7 +388,7 @@ def _catalog_header(language: str) -> list[str]:
     return lines
 
 
-def write_po(path: Path, language: str, entries: dict[int, dict[str, str]]) -> None:
+def write_po(path: Path, language: str, entries: dict[int, CatalogEntry]) -> None:
     """Write an ID-stable PO catalog for one language.
 
     Entries are sorted by Concept ID to keep diffs reviewable and to make
@@ -380,8 +405,8 @@ def write_po(path: Path, language: str, entries: dict[int, dict[str, str]]) -> N
             [
                 "",
                 f'msgctxt "concept:{concept_id}"',
-                *_po_field("msgid", entry["msgid"]),
-                *_po_field("msgstr", entry["msgstr"]),
+                *_po_field("msgid", entry.msgid),
+                *_po_field("msgstr", entry.msgstr),
             ]
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -402,7 +427,9 @@ def translate_text(text: str, source: str, target: str, delay: float = 0.15) -> 
         return text
     query = urllib.parse.urlencode({"q": text, "langpair": f"{source}|{target}"})
     url = f"https://api.mymemory.translated.net/get?{query}"
-    request = urllib.request.Request(url, headers={"User-Agent": "memorymap-toolkit/1.0"})
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "memorymap-toolkit/1.0"}
+    )
     last_error = None
     for attempt in range(4):
         try:
@@ -413,21 +440,30 @@ def translate_text(text: str, source: str, target: str, delay: float = 0.15) -> 
                     f"Translation service rejected {source}->{target}: "
                     f"{payload.get('responseDetails', 'unknown error')}"
                 )
-            translated = html.unescape(payload.get("responseData", {}).get("translatedText", "")).strip()
+            translated = html.unescape(
+                payload.get("responseData", {}).get("translatedText", "")
+            ).strip()
             if not translated or translated.upper().startswith("MYMEMORY WARNING"):
                 raise ConceptTranslationError(f"Empty translation returned for: {text}")
             time.sleep(delay)
             return translated
-        except (ConceptTranslationError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        except (
+            ConceptTranslationError,
+            urllib.error.URLError,
+            TimeoutError,
+            json.JSONDecodeError,
+        ) as error:
             last_error = error
             if attempt < 3:
                 time.sleep(2**attempt)
 
-    raise ConceptTranslationError(f"Translation request failed for {source}->{target}: {text}") from last_error
+    raise ConceptTranslationError(
+        f"Translation request failed for {source}->{target}: {text}"
+    ) from last_error
 
 
 def reusable_translation_values(
-    existing_catalogs: dict[str, dict[int, dict[str, str]]] | None, source_label: str, source_language: str
+    existing_catalogs: Catalogs | None, source_label: str, source_language: str
 ) -> dict[str, str] | None:
     """Reuse one unambiguous complete entry from an older PO catalog set.
 
@@ -445,17 +481,24 @@ def reusable_translation_values(
     candidates = []
     source_entries = existing_catalogs.get(source_language, {})
     for concept_id, source_entry in source_entries.items():
-        if source_entry.get("msgstr", "").strip().casefold() != source_label.casefold():
+        if source_entry.msgstr.strip().casefold() != source_label.casefold():
             continue
-        entries = {language: existing_catalogs.get(language, {}).get(concept_id) for language in LANGUAGES}
+        entries = {
+            language: existing_catalogs.get(language, {}).get(concept_id)
+            for language in LANGUAGES
+        }
         complete_entries = {
-            language: entry for language, entry in entries.items() if entry and entry.get("msgstr", "").strip()
+            language: entry
+            for language, entry in entries.items()
+            if entry is not None and entry.msgstr.strip()
         }
         if len(complete_entries) != len(entries):
             continue
-        if len({entry.get("msgid", "") for entry in complete_entries.values()}) != 1:
+        if len({entry.msgid for entry in complete_entries.values()}) != 1:
             continue
-        candidates.append(tuple(entry["msgstr"].strip() for entry in complete_entries.values()))
+        candidates.append(
+            tuple(entry.msgstr.strip() for entry in complete_entries.values())
+        )
 
     distinct_candidates = set(candidates)
     if len(distinct_candidates) != 1:
@@ -463,12 +506,65 @@ def reusable_translation_values(
     return dict(zip(LANGUAGES, distinct_candidates.pop()))
 
 
+def _values_from_legacy_row(
+    existing: dict[str, str],
+    existing_catalogs: Catalogs | None,
+    translated: Callable[[str, str, str], str],
+) -> dict[str, str]:
+    """Return the language values for a legacy row whose only slot is ``en``.
+
+    The label is read as the source language that ``infer_source_language``
+    infers. An unambiguous entry in ``existing_catalogs`` is reused when one
+    exists. Otherwise the source label is kept and each other language is
+    requested through ``translated``.
+    """
+    source_label = canonical_source_label(existing["en"])
+    source_language = infer_source_language(existing["en"])
+    values = reusable_translation_values(
+        existing_catalogs, source_label, source_language
+    )
+    if values is None:
+        values = {source_language: source_label}
+        for target in LANGUAGES:
+            if target not in values:
+                values[target] = translated(source_label, source_language, target)
+    return values
+
+
+def _values_from_existing_row(
+    concept_id: int,
+    existing: dict[str, str],
+    use_machine_translation: bool,
+    translated: Callable[[str, str, str], str],
+) -> dict[str, str]:
+    """Return the language values for a row that already has language slots.
+
+    Without machine translation the stored values are returned unchanged, so
+    missing languages are reported by the caller. With it, the German label, or
+    the English label when there is no German one, is the source for each
+    missing language.
+    """
+    values = {language: existing.get(language, "") for language in LANGUAGES}
+    if not use_machine_translation:
+        return values
+    source_language = "de" if values.get("de") else "en"
+    source_label = values.get(source_language, "")
+    if not source_label:
+        raise ConceptTranslationError(
+            f"Concept {concept_id} has no source label to translate."
+        )
+    for target in LANGUAGES:
+        if not values.get(target):
+            values[target] = translated(source_label, source_language, target)
+    return values
+
+
 def bootstrap_catalogs(
     concepts: dict[int, dict[str, str]],
     use_machine_translation: bool,
     delay: float,
-    existing_catalogs: dict[str, dict[int, dict[str, str]]] | None = None,
-) -> dict[str, dict[int, dict[str, str]]]:
+    existing_catalogs: Catalogs | None = None,
+) -> Catalogs:
     """Build complete English, German, and Italian catalogs from DB rows.
 
     Without machine translation this is a strict completeness check, and a
@@ -486,8 +582,8 @@ def bootstrap_catalogs(
         existing_catalogs: Previously written catalogs to reuse, or None.
 
     Returns:
-        ``{language: {concept_id: {"msgid": ..., "msgstr": ...}}}``, where
-        ``msgid`` is always the English label.
+        ``{language: {concept_id: CatalogEntry}}``, where ``msgid`` is always
+        the English label.
     """
     catalogs = {language: {} for language in LANGUAGES}
     cache: dict[tuple[str, str, str], str] = {}
@@ -506,31 +602,22 @@ def bootstrap_catalogs(
 
     for concept_id, existing in sorted(concepts.items()):
         if use_machine_translation and set(existing) == {"en"}:
-            source_label = canonical_source_label(existing["en"])
-            source_language = infer_source_language(existing["en"])
-            values = reusable_translation_values(existing_catalogs, source_label, source_language)
-            if values is None:
-                values = {source_language: source_label}
-                for target in LANGUAGES:
-                    if target not in values:
-                        values[target] = translated(source_label, source_language, target)
+            values = _values_from_legacy_row(existing, existing_catalogs, translated)
         else:
-            values = {language: existing.get(language, "") for language in LANGUAGES}
-            if use_machine_translation:
-                source_language = "de" if values.get("de") else "en"
-                source_label = values.get(source_language, "")
-                if not source_label:
-                    raise ConceptTranslationError(f"Concept {concept_id} has no source label to translate.")
-                for target in LANGUAGES:
-                    if not values.get(target):
-                        values[target] = translated(source_label, source_language, target)
+            values = _values_from_existing_row(
+                concept_id, existing, use_machine_translation, translated
+            )
 
         if not all(values.get(language) for language in LANGUAGES):
             missing = [language for language in LANGUAGES if not values.get(language)]
-            raise ConceptTranslationError(f"Concept {concept_id} is missing translations: {', '.join(missing)}")
+            raise ConceptTranslationError(
+                f"Concept {concept_id} is missing translations: {', '.join(missing)}"
+            )
         english_label = values["en"]
         for language in LANGUAGES:
-            catalogs[language][concept_id] = {"msgid": english_label, "msgstr": values[language]}
+            catalogs[language][concept_id] = CatalogEntry(
+                msgid=english_label, msgstr=values[language]
+            )
     return catalogs
 
 

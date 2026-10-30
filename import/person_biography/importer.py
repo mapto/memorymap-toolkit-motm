@@ -37,7 +37,12 @@ from utils import clean_str
 
 
 def _choose_date(
-    current_value: Any, incoming_span: Timespan | None, metadata_span: Timespan | None, *, person_name: str, kind: str
+    current_value: Any,
+    incoming_span: Timespan | None,
+    metadata_span: Timespan | None,
+    *,
+    person_name: str,
+    kind: str,
 ) -> str | None:
     """Return the date to keep or store for one Person birth or death field.
 
@@ -91,7 +96,95 @@ def _choose_date(
     )
 
 
-def import_person_biographies(plan, *, locations_db=None, location_concept_resolver=None) -> list[int]:
+def _stored_timespan(timespan_id):
+    """Return the stored timespan for a Person's lifespan ID, or an empty dict.
+
+    An empty dict is returned when there is no ID, or when the API does not return
+    a mapping for it. When an ID is set, one API GET of ``timespans/<id>`` is sent.
+    """
+    if not timespan_id:
+        return {}
+    result = api_get(f"timespans/{timespan_id}")
+    return result if isinstance(result, Mapping) else {}
+
+
+def _lifespan_patch(biography, timespan_id, current_timespan):
+    """Return the ``lifespan`` change for one Person, or an empty dict.
+
+    Both dates are chosen with ``_choose_date`` before any write. A timespan is
+    created with ``get_or_create_timespan`` only when a chosen date differs from
+    the stored one. The result is ``{"lifespan": <new ID>}`` only when that new ID
+    differs from ``timespan_id``.
+    """
+    birth_value = _choose_date(
+        current_timespan.get("start"),
+        biography.birth_span,
+        biography.metadata_birth_span,
+        person_name=biography.person_name,
+        kind="birth",
+    )
+    death_value = _choose_date(
+        current_timespan.get("end"),
+        biography.death_span,
+        biography.metadata_death_span,
+        person_name=biography.person_name,
+        kind="death",
+    )
+    if not birth_value and not death_value:
+        return {}
+    stored_start = clean_str(current_timespan.get("start"))
+    stored_end = clean_str(current_timespan.get("end"))
+    if birth_value == stored_start and death_value == stored_end:
+        return {}
+    new_timespan_id = get_or_create_timespan(start=birth_value, end=death_value)
+    if new_timespan_id and new_timespan_id != timespan_id:
+        return {"lifespan": new_timespan_id}
+    return {}
+
+
+def _place_patch(
+    biography, person, location_cache, locations_db, location_concept_resolver
+):
+    """Return the birth and death place fields to set on a Person.
+
+    A stored place is never replaced. It is compared with the planned place by
+    ``place_names_equivalent``, and a clash raises ``PersonBiographyConflictError``.
+    A missing place is found or created with ``get_or_create_location``, and only a
+    returned ID is kept. ``location_cache`` is shared across Persons.
+    """
+    patch = {}
+    for kind in ("birth", "death"):
+        place = getattr(biography, f"{kind}_place")
+        if not place:
+            continue
+        field_name = f"{kind}_place"
+        current_id = person.get(field_name)
+        if current_id:
+            current_name = _location_name(current_id, location_cache)
+            if current_name and not place_names_equivalent(place, current_name):
+                raise PersonBiographyConflictError(
+                    [
+                        f"Existing Person {kind} place {current_name!r} "
+                        f"conflicts with planned value {place!r} for "
+                        f"{biography.person_name!r}"
+                    ]
+                )
+            continue
+
+        concept_id = (
+            location_concept_resolver(place) if location_concept_resolver else None
+        )
+        location_id = get_or_create_location(
+            place, locations_db=locations_db, concept_id=concept_id
+        )
+        if location_id:
+            patch[field_name] = location_id
+    return patch
+
+
+def import_person_biographies(
+    plan, *, locations_db=None, location_concept_resolver=None
+) -> list[int]:
     """Write each planned biography to its Person and return the Person IDs.
 
     This is the apply step, and it writes to the API. For each biography,
@@ -127,61 +220,21 @@ def import_person_biographies(plan, *, locations_db=None, location_concept_resol
             continue
         person = api_get(f"persons/{person_id}")
         if not isinstance(person, Mapping):
-            raise PersonBiographyError(f"Could not refresh Person {person_id} for {biography.person_name!r}")
+            raise PersonBiographyError(
+                f"Could not refresh Person {person_id} for {biography.person_name!r}"
+            )
 
-        current_timespan = {}
         timespan_id = person.get("lifespan")
-        if timespan_id:
-            result = api_get(f"timespans/{timespan_id}")
-            if isinstance(result, Mapping):
-                current_timespan = result
-
-        birth_value = _choose_date(
-            current_timespan.get("start"),
-            biography.birth_span,
-            biography.metadata_birth_span,
-            person_name=biography.person_name,
-            kind="birth",
+        patch = _lifespan_patch(biography, timespan_id, _stored_timespan(timespan_id))
+        patch.update(
+            _place_patch(
+                biography,
+                person,
+                location_cache,
+                locations_db,
+                location_concept_resolver,
+            )
         )
-        death_value = _choose_date(
-            current_timespan.get("end"),
-            biography.death_span,
-            biography.metadata_death_span,
-            person_name=biography.person_name,
-            kind="death",
-        )
-        patch = {}
-        if birth_value or death_value:
-            if birth_value != clean_str(current_timespan.get("start")) or death_value != clean_str(
-                current_timespan.get("end")
-            ):
-                new_timespan_id = get_or_create_timespan(start=birth_value, end=death_value)
-                if new_timespan_id and new_timespan_id != timespan_id:
-                    patch["lifespan"] = new_timespan_id
-
-        for kind in ("birth", "death"):
-            place = getattr(biography, f"{kind}_place")
-            if not place:
-                continue
-            field_name = f"{kind}_place"
-            current_id = person.get(field_name)
-            if current_id:
-                current_name = _location_name(current_id, location_cache)
-                if current_name and not place_names_equivalent(place, current_name):
-                    raise PersonBiographyConflictError(
-                        [
-                            f"Existing Person {kind} place {current_name!r} "
-                            f"conflicts with planned value {place!r} for "
-                            f"{biography.person_name!r}"
-                        ]
-                    )
-                continue
-
-            concept_id = location_concept_resolver(place) if location_concept_resolver else None
-            location_id = get_or_create_location(place, locations_db=locations_db, concept_id=concept_id)
-            if location_id:
-                patch[field_name] = location_id
-
         if patch:
             api_patch("persons", person_id, patch)
         imported.append(person_id)

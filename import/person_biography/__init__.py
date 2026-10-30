@@ -66,7 +66,10 @@ from person_biography.spans import (
     _span_label,
     _stored_date_span,
 )
-from person_biography.validate import _as_object_list, validate_existing_person_biographies
+from person_biography.validate import (
+    _as_object_list,
+    validate_existing_person_biographies,
+)
 
 __all__ = [
     "PersonBiographyError",

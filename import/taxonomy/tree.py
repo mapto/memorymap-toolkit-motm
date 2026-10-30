@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from taxonomy.keys import ROOT_KEY, _extract_key, _label_key
-from taxonomy.model import ROOT_ICONS, TaxonomyError, TaxonomyNode, TaxonomyOccurrence, _walk_leaves
+from taxonomy.model import (
+    ROOT_ICONS,
+    TaxonomyError,
+    TaxonomyNode,
+    TaxonomyOccurrence,
+    _walk_leaves,
+)
 from timespan import Timespan, parse_timespan
 
 
@@ -36,7 +42,9 @@ class Taxonomy:
     concept_to_category: dict[str, str] = field(default_factory=dict, init=False)
     _zeitangaben_data: list[Timespan] = field(default_factory=list, init=False)
     _personae_data: list[str] = field(default_factory=list, init=False)
-    _go_data: list[str] = field(default_factory=list, init=False)  # Will be built at method call time
+    _go_data: list[str] = field(
+        default_factory=list, init=False
+    )  # Will be built at method call time
 
     def __post_init__(self) -> None:
         """Build all taxonomy structures at construction time."""
@@ -92,14 +100,22 @@ class Taxonomy:
         special_categories = {"Zeitangaben", "Personae", "GO"}
 
         # Remove from categories
-        categories = {k: v for k, v in self.categories.items() if k not in special_categories}
+        categories = {
+            k: v for k, v in self.categories.items() if k not in special_categories
+        }
 
         # Remove from sub_categories (those with parent in special categories)
-        sub_categories = {k: v for k, v in self.sub_categories.items() if v.get("parent") not in special_categories}
+        sub_categories = {
+            k: v
+            for k, v in self.sub_categories.items()
+            if v.get("parent") not in special_categories
+        }
 
         # Remove from concept_to_category (those pointing to special categories)
         concept_to_category = {
-            label: cat for label, cat in self.concept_to_category.items() if cat not in special_categories
+            label: cat
+            for label, cat in self.concept_to_category.items()
+            if cat not in special_categories
         }
 
         object.__setattr__(self, "categories", categories)
@@ -194,11 +210,20 @@ class Taxonomy:
             keys_by_index: dict[int, tuple[str, ...]] = {}
             for index, occurrence in enumerate(self.occurrences):
                 top_level_key = _label_key(_extract_key(occurrence.top_level))
-                node_key = (top_level_key,) + tuple(_label_key(part) for part in occurrence.path)
-                parent_key = keys_by_index[occurrence.parent_index] if occurrence.parent_index is not None else None
+                node_key = (top_level_key,) + tuple(
+                    _label_key(part) for part in occurrence.path
+                )
+                parent_key = (
+                    keys_by_index[occurrence.parent_index]
+                    if occurrence.parent_index is not None
+                    else None
+                )
                 icon = ""
                 if parent_key is None:
-                    icon = ROOT_ICONS.get(_extract_key(occurrence.label), ROOT_ICONS.get(occurrence.label, ""))
+                    icon = ROOT_ICONS.get(
+                        _extract_key(occurrence.label),
+                        ROOT_ICONS.get(occurrence.label, ""),
+                    )
                 nodes.append(
                     TaxonomyNode(
                         key=node_key,
@@ -212,22 +237,40 @@ class Taxonomy:
             return nodes
 
         def visit(
-            label: str, top_level: str, top_level_key: str, parent_key: tuple[str, ...] | None, path: tuple[str, ...]
+            label: str,
+            top_level: str,
+            top_level_key: str,
+            parent_key: tuple[str, ...] | None,
+            path: tuple[str, ...],
         ) -> None:
             clean_label = label.strip()
             node_key = (top_level_key,) + tuple(_label_key(part) for part in path)
             icon = ""
             if parent_key is None:
-                icon = ROOT_ICONS.get(_extract_key(clean_label), ROOT_ICONS.get(clean_label, ""))
+                icon = ROOT_ICONS.get(
+                    _extract_key(clean_label), ROOT_ICONS.get(clean_label, "")
+                )
             nodes.append(
-                TaxonomyNode(key=node_key, label=clean_label, parent_key=parent_key, top_level=top_level, icon=icon)
+                TaxonomyNode(
+                    key=node_key,
+                    label=clean_label,
+                    parent_key=parent_key,
+                    top_level=top_level,
+                    icon=icon,
+                )
             )
             for child in self.hierarchy.get(label, []):
                 visit(child, top_level, top_level_key, node_key, path + (child,))
 
         for root_label in self.hierarchy.get(ROOT_KEY, []):
             top_level_key = _label_key(_extract_key(root_label))
-            visit(root_label, root_label.strip(), top_level_key, None, (root_label.strip(),))
+            visit(
+                root_label,
+                root_label.strip(),
+                top_level_key,
+                None,
+                (root_label.strip(),),
+            )
         return nodes
 
     def import_aliases(self) -> dict[str, tuple[str, ...]]:
@@ -265,7 +308,9 @@ class Taxonomy:
             candidates = nodes_by_label.get(_label_key(target), [])
             if top_level is not None:
                 candidates = [
-                    node for node in candidates if _label_key(_extract_key(node.top_level)) == _label_key(top_level)
+                    node
+                    for node in candidates
+                    if _label_key(_extract_key(node.top_level)) == _label_key(top_level)
                 ]
             if len(candidates) == 1:
                 result[_label_key(source)] = candidates[0].key
@@ -290,7 +335,9 @@ class Taxonomy:
         result = []
         for concept_label in self._go_data:
             # Extract the main label (without context suffix for path building)
-            main_label = concept_label.split(" ")[0] if " " in concept_label else concept_label
+            main_label = (
+                concept_label.split(" ")[0] if " " in concept_label else concept_label
+            )
             path = self._build_path(main_label)
             result.append({"label": concept_label, "address": path})
 
@@ -329,7 +376,11 @@ class Taxonomy:
         object.__setattr__(self, "sub_categories", new_sub_categories)
 
         # Remove from concept_to_category
-        new_concept_to_category = {label: cat for label, cat in self.concept_to_category.items() if cat != category_key}
+        new_concept_to_category = {
+            label: cat
+            for label, cat in self.concept_to_category.items()
+            if cat != category_key
+        }
         object.__setattr__(self, "concept_to_category", new_concept_to_category)
 
         # Remove from hierarchy
@@ -350,59 +401,36 @@ class Taxonomy:
 
         Each leaf is labeled with its parent context when applicable.
         """
-        labels = set()
-
-        # Find the root category label
-        category_label = None
-        for key, info in self.categories.items():
-            if key == category_key:
-                category_label = info["label"]
-                break
-
+        category = self.categories.get(category_key)
+        category_label = category["label"] if category else None
         if not category_label:
             return []
 
-        # Helper to collect labels recursively, including all hierarchy levels
-        def collect_labels(node: str, depth: int = 0, first_parent: str = "") -> None:
-            children = self.hierarchy.get(node, [])
-
-            # At depth 0 (direct children of category), this is our first parent context
-            if depth == 0:
-                labels.add(node)
-                first_parent = node  # First-level children become the context for deeper nodes
-
-            # Recurse into children
-            for child in children:
-                child_children = self.hierarchy.get(child, [])
-                next_depth = depth + 1
-
-                if not child_children:
-                    # This is a leaf node - always combine with parent context if available
-                    if first_parent:
-                        labels.add(f"{child} {first_parent}")
-                    else:
-                        labels.add(child)
-                else:
-                    # This is an intermediate node with children
-                    # If it's a direct child of a root node (depth==0), add it both ways
-                    # Otherwise add with parent context
-                    if depth == 0:
-                        # Direct child like "April" under year "1933"
-                        # Add just the child (e.g., "April")
-                        labels.add(child)
-                        # Also add with parent context (e.g., "April 1933")
-                        labels.add(f"{child} {first_parent}")
-                    else:
-                        # Deeper intermediate nodes - add with parent context
-                        labels.add(f"{child} {first_parent}")
-                    # Recurse deeper, always passing first_parent
-                    collect_labels(child, next_depth, first_parent)
-
-        # Start collection from direct children of the category
-        for child in self.hierarchy.get(category_label, []):
-            collect_labels(child, 0, "")
-
+        labels: set[str] = set()
+        for branch in self.hierarchy.get(category_label, []):
+            labels.add(branch)
+            self._collect_concept_labels(branch, branch, labels, top_level=True)
         return sorted(labels)
+
+    def _collect_concept_labels(
+        self, node: str, context: str, labels: set[str], *, top_level: bool
+    ) -> None:
+        """Add the labels below ``node``, with leaves and nested nodes qualified by ``context``.
+
+        ``context`` is the name of the branch under the category. Each leaf is
+        labeled ``"<leaf> <context>"``, or just ``"<leaf>"`` when ``context`` is
+        empty. ``top_level`` is True for the direct children of the category. Their
+        intermediate children get both a bare label (``April``) and a context label
+        (``April 1933``). Deeper intermediate nodes get only the context label.
+        """
+        for child in self.hierarchy.get(node, []):
+            if not self.hierarchy.get(child, []):
+                labels.add(f"{child} {context}" if context else child)
+                continue
+            if top_level:
+                labels.add(child)
+            labels.add(f"{child} {context}")
+            self._collect_concept_labels(child, context, labels, top_level=False)
 
     def _collect_descendants(self, node: str, descendants: set[str]) -> None:
         """Recursively collect all descendants of a node."""

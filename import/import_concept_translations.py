@@ -39,6 +39,7 @@ from concept_translations import (
     DEFAULT_LOCALE_ROOT,
     LANGUAGES,
     TRANSLATION_TABLE,
+    Catalogs,
     ConceptTranslationError,
     connection_from_arguments,
     fetch_concepts,
@@ -46,7 +47,7 @@ from concept_translations import (
 )
 
 
-def read_catalogs(locale_root: Path) -> dict[str, dict[int, dict[str, str]]]:
+def read_catalogs(locale_root: Path) -> Catalogs:
     """Load the fixed English/German/Italian catalog set from one root.
 
     Requiring all three expected paths makes a missing locale an immediate
@@ -63,7 +64,7 @@ def read_catalogs(locale_root: Path) -> dict[str, dict[int, dict[str, str]]]:
     return catalogs
 
 
-def validate_catalogs(concepts: dict[int, dict[str, str]], catalogs: dict[str, dict[int, dict[str, str]]]) -> None:
+def validate_catalogs(concepts: dict[int, dict[str, str]], catalogs: Catalogs) -> None:
     """Check that PO entries and database Concepts form a complete match.
 
     Concept IDs are the identity check, and the English ``msgid`` must agree
@@ -82,18 +83,24 @@ def validate_catalogs(concepts: dict[int, dict[str, str]], catalogs: dict[str, d
                 details.append(f"missing {sorted(missing)}")
             if extra:
                 details.append(f"unknown {sorted(extra)}")
-            raise ConceptTranslationError(f"{language} catalog does not match the database: {', '.join(details)}")
+            raise ConceptTranslationError(
+                f"{language} catalog does not match the database: {', '.join(details)}"
+            )
         for concept_id, entry in catalogs[language].items():
-            if not entry["msgstr"].strip():
-                raise ConceptTranslationError(f"{language} catalog has an empty translation for concept {concept_id}")
+            if not entry.msgstr.strip():
+                raise ConceptTranslationError(
+                    f"{language} catalog has an empty translation for concept {concept_id}"
+                )
 
     for concept_id in expected_ids:
-        msgids = {catalogs[language][concept_id]["msgid"] for language in LANGUAGES}
+        msgids = {catalogs[language][concept_id].msgid for language in LANGUAGES}
         if len(msgids) != 1:
-            raise ConceptTranslationError(f"Concept {concept_id} has inconsistent msgid values: {msgids}")
+            raise ConceptTranslationError(
+                f"Concept {concept_id} has inconsistent msgid values: {msgids}"
+            )
 
 
-def import_catalogs(connection, catalogs: dict[str, dict[int, dict[str, str]]]) -> int:
+def import_catalogs(connection, catalogs: Catalogs) -> int:
     """Upsert all three language rows and return the number of attempted rows.
 
     This function never commits. ``main`` runs it inside the psycopg2
@@ -114,7 +121,7 @@ def import_catalogs(connection, catalogs: dict[str, dict[int, dict[str, str]]]) 
                     ON CONFLICT (language_code, master_id) DO UPDATE SET
                         label = EXCLUDED.label
                     """,
-                    (language, entry["msgstr"].strip(), concept_id),
+                    (language, entry.msgstr.strip(), concept_id),
                 )
                 count += 1
     return count
@@ -138,7 +145,9 @@ def main() -> None:
         concepts = fetch_concepts(connection)
         validate_catalogs(concepts, catalogs)
         if args["--dry-run"]:
-            print(f"validated {len(concepts)} concepts across {len(LANGUAGES)} languages")
+            print(
+                f"validated {len(concepts)} concepts across {len(LANGUAGES)} languages"
+            )
             return
         imported = import_catalogs(connection, catalogs)
         print(f"imported {imported} concept translations")

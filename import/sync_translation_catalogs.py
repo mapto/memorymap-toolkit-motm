@@ -30,6 +30,7 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -41,9 +42,26 @@ import django  # noqa: E402  # ty: ignore[unresolved-import]
 django.setup()
 
 from django.conf import settings  # noqa: E402  # ty: ignore[unresolved-import]
-from mmt_motm.models import Concept, Event  # noqa: E402  # ty: ignore[unresolved-import]
+from mmt_motm.models import (  # noqa: E402  # ty: ignore[unresolved-import]
+    Concept,
+    Event,
+)
 
-CATALOGS = {"concepts": (Concept, "label", "concept"), "events": (Event, "description", "event")}
+from concept_translations import CatalogEntry  # noqa: E402
+
+
+class CatalogSpec(NamedTuple):
+    """Parler model, translated field, and PO context prefix for one catalog domain."""
+
+    model: Any
+    field: str
+    context_prefix: str
+
+
+CATALOGS = {
+    "concepts": CatalogSpec(Concept, "label", "concept"),
+    "events": CatalogSpec(Event, "description", "event"),
+}
 FIELD_RE = re.compile(r"^(msgctxt|msgid|msgstr) (.+)$")
 
 
@@ -55,32 +73,44 @@ def decode_po_value(value: str) -> str:
     return decoded
 
 
-def read_catalog(path: Path, context_prefix: str) -> dict[int, dict[str, str]]:
+def _store_entry(
+    entries: dict[int, CatalogEntry],
+    path: Path,
+    context_prefix: str,
+    record: dict[str, str],
+) -> None:
+    """Store one parsed PO record when its ``msgctxt`` belongs to ``context_prefix``.
+
+    Records with other contexts are skipped. A context whose ID is not an integer,
+    or an ID that already has an entry, raises ``ValueError``.
+    """
+    context = record.get("msgctxt", "")
+    if not context.startswith(f"{context_prefix}:"):
+        return
+    try:
+        object_id = int(context.removeprefix(f"{context_prefix}:"))
+    except ValueError as error:
+        raise ValueError(f"Invalid context in {path}: {context}") from error
+    if object_id in entries:
+        raise ValueError(f"Duplicate context in {path}: {context}")
+    entries[object_id] = CatalogEntry(
+        msgid=record.get("msgid", ""), msgstr=record.get("msgstr", "")
+    )
+
+
+def read_catalog(path: Path, context_prefix: str) -> dict[int, CatalogEntry]:
     """Read ID-keyed entries from one data catalog."""
     if not path.exists():
         return {}
 
-    entries: dict[int, dict[str, str]] = {}
+    entries: dict[int, CatalogEntry] = {}
     current: dict[str, str] = {}
     active_field = None
-
-    def flush() -> None:
-        nonlocal current
-        context = current.get("msgctxt", "")
-        if context.startswith(f"{context_prefix}:"):
-            try:
-                object_id = int(context.removeprefix(f"{context_prefix}:"))
-            except ValueError as error:
-                raise ValueError(f"Invalid context in {path}: {context}") from error
-            if object_id in entries:
-                raise ValueError(f"Duplicate context in {path}: {context}")
-            entries[object_id] = {"msgid": current.get("msgid", ""), "msgstr": current.get("msgstr", "")}
-        current = {}
-
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line:
-            flush()
+            _store_entry(entries, path, context_prefix, current)
+            current = {}
             active_field = None
             continue
         if line.startswith("#"):
@@ -94,7 +124,7 @@ def read_catalog(path: Path, context_prefix: str) -> dict[int, dict[str, str]]:
             current[active_field] += decode_po_value(line)
             continue
         raise ValueError(f"Unsupported PO line in {path}: {raw_line}")
-    flush()
+    _store_entry(entries, path, context_prefix, current)
     return entries
 
 
@@ -131,7 +161,9 @@ def header(path: Path, domain: str, language: str) -> list[str]:
     return ['msgid ""', 'msgstr ""'] + [po_value(value) for value in metadata]
 
 
-def model_translations(model, field: str) -> tuple[list[int], dict[int, dict[str, str]]]:
+def model_translations(
+    model, field: str
+) -> tuple[list[int], dict[int, dict[str, str]]]:
     """Return model IDs and their actual Parler rows without fallback values."""
     translation_model = model._parler_meta.root_model
     translations: dict[int, dict[str, str]] = defaultdict(dict)
@@ -145,7 +177,7 @@ def model_translations(model, field: str) -> tuple[list[int], dict[int, dict[str
 
 
 def synchronize_catalog(
-    root: Path, domain: str, model, field: str, context_prefix: str, languages: tuple[str, ...]
+    root: Path, domain: str, spec: CatalogSpec, languages: tuple[str, ...]
 ) -> int:
     """Reconcile one model's translations with its context-keyed PO catalogs.
 
@@ -158,10 +190,9 @@ def synchronize_catalog(
     Args:
         root: Locale directory containing one subdirectory per language.
         domain: Gettext domain, such as ``concepts`` or ``events``.
-        model: Parler model whose objects provide the catalog entries.
-        field: Translated model field used for the message text.
-        context_prefix: PO context prefix matching the model, such as
-            ``concept`` or ``event``.
+        spec: The model whose objects provide the catalog entries, the translated
+            field used for the message text, and the PO context prefix matching
+            the model, such as ``concept`` or ``event``.
         languages: Language codes whose catalogs should be synchronized.
 
     Returns:
@@ -171,30 +202,45 @@ def synchronize_catalog(
         ValueError: If a PO context is malformed or a model object has no
             source-language translation.
     """
+    model, field, context_prefix = spec
     object_ids, translations = model_translations(model, field)
-    paths = {language: root / language / "LC_MESSAGES" / f"{domain}.po" for language in languages}
-    existing = {language: read_catalog(path, context_prefix) for language, path in paths.items()}
+    paths = {
+        language: root / language / "LC_MESSAGES" / f"{domain}.po"
+        for language in languages
+    }
+    existing = {
+        language: read_catalog(path, context_prefix) for language, path in paths.items()
+    }
 
-    entries_by_language = {language: {} for language in languages}
+    entries_by_language: dict[str, dict[int, CatalogEntry]] = {
+        language: {} for language in languages
+    }
     missing_source = []
     for object_id in object_ids:
         values = translations.get(object_id, {})
-        source_language = next((language for language in ("en", *languages) if values.get(language)), None)
+        source_language = next(
+            (language for language in ("en", *languages) if values.get(language)), None
+        )
         if source_language is None:
             missing_source.append(object_id)
             continue
 
         source = values[source_language]
         for language in languages:
-            old_translation = existing[language].get(object_id, {}).get("msgstr", "")
+            old_entry = existing[language].get(object_id)
+            old_translation = old_entry.msgstr if old_entry else ""
             if language == source_language:
                 translated = old_translation or source
             else:
                 translated = values.get(language) or old_translation
-            entries_by_language[language][object_id] = {"msgid": source, "msgstr": translated or ""}
+            entries_by_language[language][object_id] = CatalogEntry(
+                msgid=source, msgstr=translated or ""
+            )
 
     if missing_source:
-        raise ValueError(f"{domain} rows without a source-language translation: {missing_source}")
+        raise ValueError(
+            f"{domain} rows without a source-language translation: {missing_source}"
+        )
 
     for language, path in paths.items():
         lines = header(path, domain, language)
@@ -204,8 +250,8 @@ def synchronize_catalog(
                 [
                     "",
                     f'msgctxt "{context_prefix}:{object_id}"',
-                    *po_field("msgid", entry["msgid"]),
-                    *po_field("msgstr", entry["msgstr"]),
+                    *po_field("msgid", entry.msgid),
+                    *po_field("msgstr", entry.msgstr),
                 ]
             )
         content = "\n".join(lines) + "\n"
@@ -219,14 +265,17 @@ def synchronize_catalog(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--locale-root", type=Path, default=None, help="Locale directory; defaults to Django's LOCALE_PATHS entry."
+        "--locale-root",
+        type=Path,
+        default=None,
+        help="Locale directory; defaults to Django's LOCALE_PATHS entry.",
     )
     args = parser.parse_args()
     root = args.locale_root or Path(str(settings.LOCALE_PATHS[0]))
     languages = tuple(code for code, _ in settings.LANGUAGES)
 
-    for domain, (model, field, context_prefix) in CATALOGS.items():
-        count = synchronize_catalog(root, domain, model, field, context_prefix, languages)
+    for domain, spec in CATALOGS.items():
+        count = synchronize_catalog(root, domain, spec, languages)
         print(f"synchronized {count} {domain} messages")
 
 

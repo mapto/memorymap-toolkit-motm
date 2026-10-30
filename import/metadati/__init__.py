@@ -69,6 +69,7 @@ from metadati.values import (
     parse_name,
     parse_source_label,
 )
+from models import Interview, MetadatiRecord
 
 __all__ = [
     "clean_label",
@@ -88,6 +89,8 @@ __all__ = [
     "_person_cache",
     "get_or_create_person",
     "create_interview",
+    "Interview",
+    "MetadatiRecord",
     "RELATIONSHIP_MAP",
     "_relationship_type_cache",
     "_relationship_cache",

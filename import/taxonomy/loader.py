@@ -16,7 +16,9 @@ def load_taxonomy(mmd_path: str | Path | None = None) -> Taxonomy:
     fields automatically constructed from the parsed tree.
     """
     if mmd_path is None:
-        mmd_path = Path(__file__).resolve().parents[2] / "docs" / "mqda_coding_taxonomy.mmd"
+        mmd_path = (
+            Path(__file__).resolve().parents[2] / "docs" / "mqda_coding_taxonomy.mmd"
+        )
     tree = parse_mermaid_mindmap(mmd_path)
     occurrences = parse_mermaid_occurrences(mmd_path)
     return Taxonomy(hierarchy=tree, occurrences=occurrences)

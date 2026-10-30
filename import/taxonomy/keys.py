@@ -26,4 +26,6 @@ def _extract_key(label: str) -> str:
 
 def _label_key(label: str) -> str:
     """Normalize labels for import-time identity matching."""
-    return " ".join(label.strip().casefold().replace("-", " ").replace("_", " ").split())
+    return " ".join(
+        label.strip().casefold().replace("-", " ").replace("_", " ").split()
+    )

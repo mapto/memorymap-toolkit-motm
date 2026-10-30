@@ -28,12 +28,14 @@ from metadati.people import get_or_create_person
 from metadati.places import _maybe_update_person_place, get_or_create_location
 from metadati.relationships import create_relationship
 from metadati.sheets import read_person_record
+from models import MetadatiRecord
 
 
-def import_record(record, source_workbook=None):
+def import_record(record: MetadatiRecord, source_workbook=None):
     """Import one parsed person record through the API and return the Person ID.
 
-    ``import_from_xlsx`` passes in the dict from ``sheets.read_person_record``.
+    ``import_from_xlsx`` passes in the ``MetadatiRecord`` from
+    ``sheets.read_person_record``.
     ``source_workbook`` is the metadata file name and selects the reviewed links
     for unnamed relatives. The steps run in this order: the main Person
     (``people.get_or_create_person``), the birth place (``places``), each
@@ -44,25 +46,27 @@ def import_record(record, source_workbook=None):
     resolved, and then no other step runs. Conflicting birth places or lifespans
     raise ``ValueError``, and an interview write error raises ``RuntimeError``.
     """
-    person_id = get_or_create_person(record["person"], identifier=record.get("identifier"))
+    person_id = get_or_create_person(record.person, identifier=record.identifier)
     if not person_id:
         print("Skipped: invalid person")
         return None
 
     # Birth place
-    birth_place = record.get("birth_place", {})
+    birth_place = record.birth_place
     location_id = get_or_create_location(birth_place)
     if location_id:
-        _maybe_update_person_place(person_id, "birth_place", location_id, birth_place.get("name"))
+        _maybe_update_person_place(
+            person_id, "birth_place", location_id, birth_place.get("name")
+        )
 
     # Interviews
-    for interview_data in record.get("interviews", []):
-        create_interview(person_id, interview_data)
+    for interview in record.interviews:
+        create_interview(person_id, interview)
 
     # Family / relationships
     person_data = SESSION.get(f"{BASE_URL}/persons/{person_id}/").json()
     main_family_name = person_data.get("family_name", "")
-    for family_data in record.get("family", []):
+    for family_data in record.family:
         create_relationship(person_id, family_data, main_family_name, source_workbook)
 
     return person_id

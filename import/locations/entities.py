@@ -14,9 +14,14 @@ without an API search; tests reset it directly.
 """
 
 import logging
-from typing import Any
+from collections.abc import Callable
+from typing import Any, NamedTuple
 
-from locations.geo import _coordinate_pair, extract_geonames_id, resolve_location_coordinates
+from locations.geo import (
+    _coordinate_pair,
+    extract_geonames_id,
+    resolve_location_coordinates,
+)
 from locations.names import canonical_location_name, normalize_location
 from locations.synonyms import taxonomy_match_excluded
 
@@ -30,7 +35,17 @@ logger = logging.getLogger(__name__)
 _location_cache = {}
 
 
-def _prepare_location_metadata(name, wikidata_qid=None, geonames_id=None, *, locations_db=None, normalize_fn=None):
+class _LocationLookup(NamedTuple):
+    """Matching key, matching function, and GO concept for one get-or-create call."""
+
+    key: str
+    norm: Callable[[str], str]
+    concept_id: Any
+
+
+def _prepare_location_metadata(
+    name, wikidata_qid=None, geonames_id=None, *, locations_db=None, normalize_fn=None
+):
     """Normalize source values and resolve cached/source location metadata.
 
     Builds the single metadata dict that ``get_or_create_location`` uses for
@@ -76,7 +91,14 @@ def _find_location_match(existing, key, normalize_fn):
     ``current_name`` is normalized with ``normalize_fn`` and compared with
     ``key``. Returns the first match, or None.
     """
-    return next((location for location in existing if normalize_fn(location["current_name"]) == key), None)
+    return next(
+        (
+            location
+            for location in existing
+            if normalize_fn(location["current_name"]) == key
+        ),
+        None,
+    )
 
 
 def _find_concept_location(api_get, concept_id, exclude_id=None):
@@ -93,27 +115,28 @@ def _find_concept_location(api_get, concept_id, exclude_id=None):
         (
             location
             for location in api_get("locations")
-            if location.get("concept") == concept_id and location.get("id") != exclude_id
+            if location.get("concept") == concept_id
+            and location.get("id") != exclude_id
         ),
         None,
     )
 
 
-def _reconcile_concept_owner(api_get, api_patch, match, linked, concept_id, key, norm):
+def _reconcile_concept_owner(api_patch, match, linked, lookup):
     """Keep the exact canonical name as the owner of a unique concept.
 
-    ``linked`` is the point that already holds ``concept_id``. If ``linked`` is
-    None, ``match`` is returned unchanged. If ``match`` has the canonical name (its
-    normalized name equals ``key``), the concept moves to it: ``linked`` is cleared
-    and ``match`` is set, using up to two PATCH calls through ``api_patch``.
-    Otherwise ``linked`` keeps the concept and is returned.
+    ``linked`` is the point that already holds ``lookup.concept_id``. If ``linked``
+    is None, ``match`` is returned unchanged. If ``match`` has the canonical name
+    (its normalized name equals ``lookup.key``), the concept moves to it: ``linked``
+    is cleared and ``match`` is set, using up to two PATCH calls through
+    ``api_patch``. Otherwise ``linked`` keeps the concept and is returned.
     """
     if linked is None:
         return match
-    if match is not None and norm(match["current_name"]) == key:
+    if match is not None and lookup.norm(match["current_name"]) == lookup.key:
         if linked["id"] != match["id"]:
             api_patch("locations", linked["id"], {"concept": None})
-        api_patch("locations", match["id"], {"concept": concept_id})
+        api_patch("locations", match["id"], {"concept": lookup.concept_id})
         return match
     return linked
 
@@ -158,8 +181,115 @@ def _new_location_payload(metadata, concept_id):
     return payload
 
 
+def _canonical_lookup_name(name, locations_db):
+    """Return the name to look up, or None for blank, URL, or unmapped names.
+
+    A name is blank when it is falsy or stringifies to ``""`` or ``"nan"``. Other
+    names are mapped by ``canonical_location_name``, which returns the workbook
+    entity name when ``locations_db`` has one.
+    """
+    if not name or str(name).strip() in ("", "nan"):
+        return None
+    return canonical_location_name(name, locations_db)
+
+
+def _link_cached_location(api_get, api_patch, cached_id, lookup):
+    """Attach the requested concept to a point answered from the process cache.
+
+    Without a concept, ``cached_id`` is returned as it is. Otherwise the cached
+    point is read back. It is returned unchanged when it already has the concept.
+    When another point holds the concept, ownership is reconciled and the winner is
+    cached. When no point holds it and the cached point has none, the cached point is
+    PATCHed. A failed read counts as no cached point. Returns the point's API ID.
+    """
+    if not lookup.concept_id:
+        return cached_id
+    try:
+        cached = api_get(f"locations/{cached_id}")
+    except Exception:
+        cached = None
+    if cached and cached.get("concept") == lookup.concept_id:
+        return cached_id
+    linked = _find_concept_location(api_get, lookup.concept_id, cached_id)
+    if linked:
+        owner = _reconcile_concept_owner(api_patch, cached, linked, lookup)
+        _location_cache[lookup.key] = owner["id"]
+        return owner["id"]
+    if cached and not cached.get("concept"):
+        api_patch("locations", cached_id, {"concept": lookup.concept_id})
+    return cached_id
+
+
+def _update_matched_location(api_patch, metadata, match, lookup):
+    """Fill the fields a matched API point lacks, then cache and return its ID.
+
+    PATCH errors are logged and do not stop the lookup.
+    """
+    updates = _existing_location_updates(metadata, match, lookup.concept_id)
+    if updates:
+        try:
+            api_patch("locations", match["id"], updates)
+        except Exception:
+            logger.exception(
+                "Location API update failed for %s (id=%s)",
+                metadata["name"],
+                match["id"],
+            )
+    _location_cache[lookup.key] = match["id"]
+    return match["id"]
+
+
+def _create_location(api_post, metadata, lookup):
+    """POST a new location point, then cache and return its ID.
+
+    Returns None when the POST raises or the API rejects the payload. Both cases
+    are logged.
+    """
+    payload = _new_location_payload(metadata, lookup.concept_id)
+    try:
+        created = api_post("locations", payload, fail_on_error=False)
+    except Exception:
+        logger.exception("Location API create failed for %s", metadata["name"])
+        return None
+    if created is None:
+        logger.error(
+            "Skipping location %r because the API rejected it", metadata["name"]
+        )
+        return None
+    _location_cache[lookup.key] = created["id"]
+    return created["id"]
+
+
+def _find_or_update_location(api_get, api_patch, api_post, metadata, lookup):
+    """Find the API point for a name, link its concept, or create it.
+
+    Searches the API by the metadata name. A concept held by another point goes
+    through ``_reconcile_concept_owner``. A match gets its missing fields, and a
+    name with no match gets a new point. Returns the point's ID, or None when the
+    search fails or the create is rejected.
+    """
+    try:
+        existing = api_get("locations", params={"search": metadata["name"]})
+    except Exception:
+        logger.exception("Location API lookup failed for %s", metadata["name"])
+        return None
+    match = _find_location_match(existing, lookup.key, lookup.norm)
+    linked = None
+    if lookup.concept_id and (match is None or not match.get("concept")):
+        linked = _find_concept_location(
+            api_get, lookup.concept_id, match["id"] if match else None
+        )
+    if linked:
+        owner = _reconcile_concept_owner(api_patch, match, linked, lookup)
+        _location_cache[lookup.key] = owner["id"]
+        return owner["id"]
+    if match:
+        return _update_matched_location(api_patch, metadata, match, lookup)
+    return _create_location(api_post, metadata, lookup)
+
+
 def get_or_create_location(
-    name, wikidata_qid=None, geonames_id=None, *, locations_db=None, normalize_fn=None, concept_id=None
+    name, wikidata_qid=None, geonames_id=None, *, locations_db=None, concept_id=None
 ):
     """Create or retrieve a LocationPoint through focused import helpers.
 
@@ -178,7 +308,6 @@ def get_or_create_location(
         wikidata_qid: Wikidata QID, stored when the point has none.
         geonames_id: GeoNames ID or URL, normalized before it is stored.
         locations_db: Workbook records keyed by ``normalize_location``, or None.
-        normalize_fn: Matching-key function that replaces ``normalize_location``.
         concept_id: GO concept to attach to the point.
 
     Returns the point's API ID, or None when the name maps to nothing or the
@@ -189,68 +318,20 @@ def get_or_create_location(
     """
     from api_client import api_get, api_patch, api_post
 
-    if not name or str(name).strip() in ("", "nan"):
-        return None
-    canonical_name = canonical_location_name(name, locations_db)
+    canonical_name = _canonical_lookup_name(name, locations_db)
     if canonical_name is None:
         return None
-    name = canonical_name
-    norm = normalize_fn or normalize_location
     metadata = _prepare_location_metadata(
-        name, wikidata_qid, geonames_id, locations_db=locations_db, normalize_fn=normalize_fn
+        canonical_name, wikidata_qid, geonames_id, locations_db=locations_db
     )
-    key = metadata["key"] if normalize_fn is None else norm(metadata["name"])
-    if key in _location_cache:
-        cached_id = _location_cache[key]
-        if not concept_id:
-            return cached_id
-        try:
-            cached = api_get(f"locations/{cached_id}")
-        except Exception:
-            cached = None
-        if cached and cached.get("concept") == concept_id:
-            return cached_id
-        linked = _find_concept_location(api_get, concept_id, cached_id)
-        if linked:
-            owner = _reconcile_concept_owner(api_get, api_patch, cached, linked, concept_id, key, norm)
-            _location_cache[key] = owner["id"]
-            return owner["id"]
-        if cached and not cached.get("concept"):
-            api_patch("locations", cached_id, {"concept": concept_id})
-        return cached_id
-    try:
-        existing = api_get("locations", params={"search": metadata["name"]})
-    except Exception:
-        logger.exception("Location API lookup failed for %s", metadata["name"])
-        return None
-    match = _find_location_match(existing, key, norm)
-    linked = None
-    if concept_id and (match is None or not match.get("concept")):
-        linked = _find_concept_location(api_get, concept_id, match["id"] if match else None)
-    if linked:
-        owner = _reconcile_concept_owner(api_get, api_patch, match, linked, concept_id, key, norm)
-        _location_cache[key] = owner["id"]
-        return owner["id"]
-    if match:
-        updates = _existing_location_updates(metadata, match, concept_id)
-        if updates:
-            try:
-                api_patch("locations", match["id"], updates)
-            except Exception:
-                logger.exception("Location API update failed for %s (id=%s)", metadata["name"], match["id"])
-        _location_cache[key] = match["id"]
-        return match["id"]
-    payload = _new_location_payload(metadata, concept_id)
-    try:
-        created = api_post("locations", payload, fail_on_error=False)
-    except Exception:
-        logger.exception("Location API create failed for %s", metadata["name"])
-        return None
-    if created is None:
-        logger.error("Skipping location %r because the API rejected it", metadata["name"])
-        return None
-    _location_cache[key] = created["id"]
-    return created["id"]
+    lookup = _LocationLookup(
+        key=metadata["key"], norm=normalize_location, concept_id=concept_id
+    )
+    if lookup.key in _location_cache:
+        return _link_cached_location(
+            api_get, api_patch, _location_cache[lookup.key], lookup
+        )
+    return _find_or_update_location(api_get, api_patch, api_post, metadata, lookup)
 
 
 def sync_location_concepts(resolve_location, *, api_get=None, api_patch=None):
@@ -280,11 +361,17 @@ def sync_location_concepts(resolve_location, *, api_get=None, api_patch=None):
     matched = []
     unmapped = []
     locations = api_get("locations")
-    concept_owners = {location["concept"]: location["id"] for location in locations if location.get("concept")}
+    concept_owners = {
+        location["concept"]: location["id"]
+        for location in locations
+        if location.get("concept")
+    }
     for location in locations:
         if location.get("concept"):
             continue
-        concept_id = _resolve_exact_location(resolve_location, location.get("current_name", ""))
+        concept_id = _resolve_exact_location(
+            resolve_location, location.get("current_name", "")
+        )
         if concept_id is None:
             unmapped.append(location.get("current_name", ""))
             continue
@@ -321,14 +408,24 @@ def seed_location_entities(locations_db, resolve_location=None):
         name = entry.get("name")
         if not name:
             continue
-        concept_id = _resolve_exact_location(resolve_location, name) if resolve_location else None
-        if resolve_location and concept_id is None and not taxonomy_match_excluded(name):
+        concept_id = (
+            _resolve_exact_location(resolve_location, name)
+            if resolve_location
+            else None
+        )
+        if (
+            resolve_location
+            and concept_id is None
+            and not taxonomy_match_excluded(name)
+        ):
             raise RuntimeError(f"Canonical location {name!r} has no GO concept mapping")
         resolved_entries.append((name, entry, concept_id))
 
     created_or_reused = []
     concept_owners = {
-        location["concept"]: location["id"] for location in api_get("locations") if location.get("concept")
+        location["concept"]: location["id"]
+        for location in api_get("locations")
+        if location.get("concept")
     }
     for name, entry, concept_id in resolved_entries:
         location_id = get_or_create_location(
@@ -347,7 +444,9 @@ def seed_location_entities(locations_db, resolve_location=None):
                 concept_owners[concept_id] = location_id
                 refreshed = api_get(f"locations/{location_id}")
                 if refreshed.get("concept") != concept_id:
-                    raise RuntimeError(f"Location {name!r} did not retain concept {concept_id}")
+                    raise RuntimeError(
+                        f"Location {name!r} did not retain concept {concept_id}"
+                    )
             created_or_reused.append((name, location_id, concept_id))
     return created_or_reused
 

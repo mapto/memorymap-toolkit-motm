@@ -146,7 +146,11 @@ def _event_date_span(row: Mapping[str, Any]) -> Timespan | None:
 
 
 def _merge_span(
-    existing: Timespan | None, incoming: Timespan | None, *, description: str, conflicts: list[str]
+    existing: Timespan | None,
+    incoming: Timespan | None,
+    *,
+    description: str,
+    conflicts: list[str],
 ) -> Timespan | None:
     """Combine two spans for one field, recording a clash rather than raising.
 
@@ -161,7 +165,9 @@ def _merge_span(
         return existing
     intersection = _span_intersection(existing, incoming)
     if intersection is None:
-        conflicts.append(f"{description}: {_span_label(existing)} conflicts with {_span_label(incoming)}")
+        conflicts.append(
+            f"{description}: {_span_label(existing)} conflicts with {_span_label(incoming)}"
+        )
         return existing
     return intersection
 

@@ -28,7 +28,11 @@ from locations.db import (
     save_locations_db,
     upsert_location_db,
 )
-from locations.enrich import compute_super_regions, enrich_locations_xlsx, tokenize_location
+from locations.enrich import (
+    compute_super_regions,
+    enrich_locations_xlsx,
+    tokenize_location,
+)
 from locations.entities import (
     _existing_location_updates,
     _find_concept_location,

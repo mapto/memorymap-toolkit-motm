@@ -24,7 +24,9 @@ from person_taxonomy.synonyms import load_person_taxonomy_synonyms
 
 def metadata_relative_name(metadata_source, relation) -> PersonName | None:
     """Return the reviewed Personae person for an unnamed metadata relative."""
-    return load_person_taxonomy_synonyms().metadata_relative_name(metadata_source, relation)
+    return load_person_taxonomy_synonyms().metadata_relative_name(
+        metadata_source, relation
+    )
 
 
 def person_taxonomy_alias(value: str) -> str | None:
@@ -42,7 +44,10 @@ def canonical_person_name(given_name, family_name) -> PersonName | None:
     are kept as previous names. None means no reviewed form exists, so the source
     names are used unchanged.
     """
-    for variant in (f"{given_name or ''} {family_name or ''}", f"{family_name or ''}, {given_name or ''}"):
+    for variant in (
+        f"{given_name or ''} {family_name or ''}",
+        f"{family_name or ''}, {given_name or ''}",
+    ):
         target = person_taxonomy_alias(variant)
         name = PersonName.from_label(target) if target else None
         if name is not None:
@@ -59,8 +64,14 @@ def _metadata_name_variants(person: Mapping) -> list[str]:
     skipped, so unknown names never become aliases. The result is de-duplicated
     and keeps first-seen order.
     """
-    given_names = [_clean_name(person.get("given_name")), _clean_name(person.get("previous_given_name"))]
-    family_names = [_clean_name(person.get("family_name")), _clean_name(person.get("previous_family_name"))]
+    given_names = [
+        _clean_name(person.get("given_name")),
+        _clean_name(person.get("previous_given_name")),
+    ]
+    family_names = [
+        _clean_name(person.get("family_name")),
+        _clean_name(person.get("previous_family_name")),
+    ]
     variants = []
     for given_name in dict.fromkeys(given_names):
         if is_placeholder_name(given_name):
@@ -68,7 +79,9 @@ def _metadata_name_variants(person: Mapping) -> list[str]:
         for family_name in dict.fromkeys(family_names):
             if is_placeholder_name(family_name):
                 continue
-            variants.extend(PersonName(family_name=family_name, given_name=given_name).variants())
+            variants.extend(
+                PersonName(family_name=family_name, given_name=given_name).variants()
+            )
     return list(dict.fromkeys(variants))
 
 

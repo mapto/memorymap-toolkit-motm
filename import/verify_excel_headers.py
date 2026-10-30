@@ -177,7 +177,9 @@ def get_column_headers(wb: openpyxl.Workbook, header_row: int = 3) -> SheetHeade
     return headers
 
 
-def get_metadati_keys(wb: openpyxl.Workbook, sheet_name: str | None = None) -> SheetKeys:
+def get_metadati_keys(
+    wb: openpyxl.Workbook, sheet_name: str | None = None
+) -> SheetKeys:
     """Extract the keys in column A of a metadati sheet, from row 3 down.
 
     Metadati sheets list one key per row instead of using column headers. Only
@@ -333,14 +335,21 @@ def get_files_to_verify(data_dir: Path, file_to_check=None) -> list[Path]:
                 excel_files = [file_path]
     else:
         # All files mode: get all xlsx files (exclude Zone.Identifier files)
-        excel_files = [f for f in data_dir.glob("*.xlsx") if ":zone.identifier" not in f.name.lower()]
+        excel_files = [
+            f
+            for f in data_dir.glob("*.xlsx")
+            if ":zone.identifier" not in f.name.lower()
+        ]
         excel_files.sort()
 
     return excel_files
 
 
 def verify_metadati_file(
-    wb: openpyxl.Workbook, file_headers: SheetHeaders, template_headers: SheetHeaders, template_keys_dict: SheetKeys
+    wb: openpyxl.Workbook,
+    file_headers: SheetHeaders,
+    template_headers: SheetHeaders,
+    template_keys_dict: SheetKeys,
 ) -> list[VerificationError]:
     """Verify a metadati file structure.
 
@@ -374,7 +383,9 @@ def verify_metadati_file(
 
     # Normalize keys for comparison
     file_keys_normalized = normalize_metadati_keys(file_keys)
-    template_keys_normalized = normalize_metadati_keys(template_keys_dict.get(first_sheet, []))
+    template_keys_normalized = normalize_metadati_keys(
+        template_keys_dict.get(first_sheet, [])
+    )
 
     missing_keys = template_keys_normalized - file_keys_normalized
     extra_keys = file_keys_normalized - template_keys_normalized
@@ -416,9 +427,13 @@ def verify_metadati_file(
         if missing or extra:
             msg_parts = []
             if missing:
-                msg_parts.append(f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}")
+                msg_parts.append(
+                    f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}"
+                )
             if extra:
-                msg_parts.append(f"Added {len(extra)} column(s): {', '.join(sorted(extra))}")
+                msg_parts.append(
+                    f"Added {len(extra)} column(s): {', '.join(sorted(extra))}"
+                )
 
             errors.append(
                 VerificationError(
@@ -433,7 +448,9 @@ def verify_metadati_file(
     return errors
 
 
-def calculate_template_match_score(file_headers: SheetHeaders, template_headers: SheetHeaders) -> VersionScore:
+def calculate_template_match_score(
+    file_headers: SheetHeaders, template_headers: SheetHeaders
+) -> VersionScore:
     """Calculate how well a file matches a template version.
 
     The score is the percentage of template columns that the file has, from 0 to
@@ -482,9 +499,13 @@ def calculate_template_match_score(file_headers: SheetHeaders, template_headers:
         if missing or extra:
             msg_parts = []
             if missing:
-                msg_parts.append(f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}")
+                msg_parts.append(
+                    f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}"
+                )
             if extra:
-                msg_parts.append(f"Added {len(extra)} column(s): {', '.join(sorted(extra))}")
+                msg_parts.append(
+                    f"Added {len(extra)} column(s): {', '.join(sorted(extra))}"
+                )
 
             errors.append(
                 VerificationError(
@@ -510,12 +531,16 @@ def calculate_template_match_score(file_headers: SheetHeaders, template_headers:
             )
 
     # Calculate overall score based on matched columns
-    overall_score = 100 if total_columns == 0 else int((matched_columns / total_columns) * 100)
+    overall_score = (
+        100 if total_columns == 0 else int((matched_columns / total_columns) * 100)
+    )
 
     return VersionScore(score=overall_score, errors=errors)
 
 
-def verify_chronotopoi_file(file_headers: SheetHeaders, template_headers: SheetHeaders) -> list[VerificationError]:
+def verify_chronotopoi_file(
+    file_headers: SheetHeaders, template_headers: SheetHeaders
+) -> list[VerificationError]:
     """
     Verify a chronotopoi file structure against the template (v4).
 
@@ -555,9 +580,13 @@ def verify_chronotopoi_file(file_headers: SheetHeaders, template_headers: SheetH
         if missing or extra:
             msg_parts = []
             if missing:
-                msg_parts.append(f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}")
+                msg_parts.append(
+                    f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}"
+                )
             if extra:
-                msg_parts.append(f"Added {len(extra)} column(s): {', '.join(sorted(extra))}")
+                msg_parts.append(
+                    f"Added {len(extra)} column(s): {', '.join(sorted(extra))}"
+                )
 
             errors.append(
                 VerificationError(
@@ -572,7 +601,9 @@ def verify_chronotopoi_file(file_headers: SheetHeaders, template_headers: SheetH
     return errors
 
 
-def verify_other_prefix_file(file_headers: SheetHeaders, template_headers: SheetHeaders) -> list[VerificationError]:
+def verify_other_prefix_file(
+    file_headers: SheetHeaders, template_headers: SheetHeaders
+) -> list[VerificationError]:
     """Verify a file with prefix like 'belege' (non-metadati, non-chronotopoi).
 
     ``verify_files`` calls this for every known prefix other than metadati and
@@ -601,9 +632,13 @@ def verify_other_prefix_file(file_headers: SheetHeaders, template_headers: Sheet
         if missing or extra:
             msg_parts = []
             if missing:
-                msg_parts.append(f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}")
+                msg_parts.append(
+                    f"Missing {len(missing)} column(s): {', '.join(sorted(missing))}"
+                )
             if extra:
-                msg_parts.append(f"Added {len(extra)} column(s): {', '.join(sorted(extra))}")
+                msg_parts.append(
+                    f"Added {len(extra)} column(s): {', '.join(sorted(extra))}"
+                )
 
             errors.append(
                 VerificationError(
@@ -631,7 +666,9 @@ def verify_other_prefix_file(file_headers: SheetHeaders, template_headers: Sheet
     return errors
 
 
-def verify_files(data_dir: Path, template_dir: Path, file_to_check=None) -> VerificationResult:
+def verify_files(
+    data_dir: Path, template_dir: Path, file_to_check=None
+) -> VerificationResult:
     """Verify Excel files in data_dir against templates in template_dir.
 
     ``main`` and ``validate_data.py`` both call this. It loads the templates once,
@@ -708,7 +745,9 @@ def verify_files(data_dir: Path, template_dir: Path, file_to_check=None) -> Veri
 
         # Verify based on file type
         if prefix == "metadati" and wb.sheetnames and prefix in template_keys:
-            sheet_errors = verify_metadati_file(wb, file_headers, template_headers, template_keys[prefix])
+            sheet_errors = verify_metadati_file(
+                wb, file_headers, template_headers, template_keys[prefix]
+            )
         elif prefix == "chronotopoi":
             sheet_errors = verify_chronotopoi_file(file_headers, template_headers)
         else:
@@ -750,26 +789,23 @@ def verify_files(data_dir: Path, template_dir: Path, file_to_check=None) -> Veri
     )
 
 
-def main():
-    """Run the check from the command line and print the report.
+def _requested_files() -> str | list[str] | None:
+    """Return the file argument for ``get_files_to_verify`` from the command line.
 
-    The arguments after the script name are passed to ``get_files_to_verify``.
-    The default folders are ``data/nuove schede`` and ``data/template`` under the
-    repository root, unless ``DATA_DIR`` or ``TEMPLATE_DIR`` is set. The report
-    lists each file as OK or DISCREPANCIES with its errors, then a summary. The
-    process exits with 0 when nothing is found, 1 when there are discrepancies or
-    the run fails, and 130 on Ctrl-C.
+    No argument gives None. One argument is returned as a string, which may be a
+    glob or a literal path. Several arguments are returned as a list, because the
+    shell has already expanded any glob.
     """
-    # Parse command-line arguments
-    file_to_check = None
-    if len(sys.argv) > 1:
-        # Combine all arguments after script name as a single pattern or list
-        if len(sys.argv) == 2:
-            file_to_check = sys.argv[1]
-        else:
-            # Multiple arguments - treat as expanded glob results
-            file_to_check = sys.argv[1:]
+    args = sys.argv[1:]
+    if not args:
+        return None
+    if len(args) == 1:
+        return args[0]
+    return args
 
+
+def _folders() -> tuple[Path, Path]:
+    """Return the data and template folders, unless ``DATA_DIR`` or ``TEMPLATE_DIR`` is set."""
     # Use workspace relative paths
     workspace_root = Path(__file__).parent
     data_dir = workspace_root.parent / "data" / "nuove schede"
@@ -780,6 +816,63 @@ def main():
         data_dir = Path(os.environ["DATA_DIR"])
     if "TEMPLATE_DIR" in os.environ:
         template_dir = Path(os.environ["TEMPLATE_DIR"])
+    return data_dir, template_dir
+
+
+def _print_file(file_info: FileResult) -> None:
+    """Print the status, template, score, and errors of one checked file."""
+    if file_info.has_discrepancies:
+        print(f"❌ DISCREPANCIES: {file_info.name}")
+    else:
+        print(f"✓ OK: {file_info.name}")
+
+    print(f"   Template: {file_info.template}")
+
+    # Show chronotopoi version matching details
+    best = file_info.best_matching_version
+    if best:
+        scores = file_info.version_scores
+        if scores and best in scores.versions:
+            print(f"   Score: {scores.versions[best].score}%")
+
+    for error in file_info.errors:
+        print(f"   [{error.sheet}] {error.message}")
+
+    print()
+
+
+def _print_summary(results: VerificationResult) -> None:
+    """Print the summary block; the ratios are shown only when files were checked."""
+    print("=" * 80)
+    print("SUMMARY")
+    print("=" * 80)
+    print(f"Files checked: {results.files_checked}")
+    if results.files_checked > 0:
+        print(
+            f"Files with discrepancies: {results.files_with_discrepancies} "
+            f"out of {results.files_checked}"
+        )
+        print(f"Total sheets checked: {results.total_sheets_checked}")
+        print(
+            f"Sheets with discrepancies: {results.sheets_with_discrepancies} "
+            f"out of {results.total_sheets_checked}"
+        )
+    print(f"Discrepancies found: {'YES' if results.discrepancies_found else 'NO'}")
+    print()
+
+
+def main():
+    """Run the check from the command line and print the report.
+
+    The arguments after the script name are passed to ``get_files_to_verify``.
+    The default folders are ``data/nuove schede`` and ``data/template`` under the
+    repository root, unless ``DATA_DIR`` or ``TEMPLATE_DIR`` is set. The report
+    lists each file as OK or DISCREPANCIES with its errors, then a summary. The
+    process exits with 0 when nothing is found, 1 when there are discrepancies or
+    the run fails, and 130 on Ctrl-C.
+    """
+    file_to_check = _requested_files()
+    data_dir, template_dir = _folders()
 
     try:
         # Run verification
@@ -798,43 +891,12 @@ def main():
 
         # Print results for each file
         for file_info in results.files:
-            if file_info.has_discrepancies:
-                print(f"❌ DISCREPANCIES: {file_info.name}")
-            else:
-                print(f"✓ OK: {file_info.name}")
+            _print_file(file_info)
 
-            print(f"   Template: {file_info.template}")
-
-            # Show chronotopoi version matching details
-            if file_info.best_matching_version:
-                # print(f"   Best match: chronotopoi_template_{file_info.best_matching_version}.xlsx")
-                if file_info.version_scores and file_info.best_matching_version in file_info.version_scores.versions:
-                    score = file_info.version_scores.versions[file_info.best_matching_version].score
-                    print(f"   Score: {score}%")
-
-            if file_info.errors:
-                for error in file_info.errors:
-                    print(f"   [{error.sheet}] {error.message}")
-
-            print()
-
-        # Print summary
-        print("=" * 80)
-        print("SUMMARY")
-        print("=" * 80)
-        print(f"Files checked: {results.files_checked}")
-        if results.files_checked > 0:
-            print(f"Files with discrepancies: {results.files_with_discrepancies} out of {results.files_checked}")
-            print(f"Total sheets checked: {results.total_sheets_checked}")
-            print(
-                f"Sheets with discrepancies: {results.sheets_with_discrepancies} out of {results.total_sheets_checked}"
-            )
-        print(f"Discrepancies found: {'YES' if results.discrepancies_found else 'NO'}")
-        print()
+        _print_summary(results)
 
         # Exit with appropriate code
-        exit_code = 1 if results.discrepancies_found else 0
-        sys.exit(exit_code)
+        sys.exit(1 if results.discrepancies_found else 0)
 
     except KeyboardInterrupt:
         print("\nInterrupted by user", file=sys.stderr)

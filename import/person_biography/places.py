@@ -50,7 +50,9 @@ def _normalized_place(value: str) -> str:
     of variant. The key is used only for equality tests, never for display.
     """
     decomposed = unicodedata.normalize("NFKD", value.casefold().replace("ß", "ss"))
-    unaccented = "".join(character for character in decomposed if not unicodedata.combining(character))
+    unaccented = "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    )
     return " ".join(sorted(re.findall(r"[^\W_]+", unaccented, flags=re.UNICODE)))
 
 
@@ -81,7 +83,9 @@ def _place_match_keys(value: Any) -> set[str]:
         without_parenthetical = re.sub(r"\s*\([^()]*\)", "", candidate).strip()
         if without_parenthetical != candidate:
             candidates.append(without_parenthetical)
-        candidates.extend(part.strip() for part in re.split(r"\s*/\s*", candidate) if part.strip())
+        candidates.extend(
+            part.strip() for part in re.split(r"\s*/\s*", candidate) if part.strip()
+        )
         normalized = _normalized_place(candidate)
         if normalized:
             keys.add(normalized)
@@ -101,7 +105,13 @@ def place_names_equivalent(left: Any, right: Any) -> bool:
     return bool(left_keys and left_keys.intersection(_place_match_keys(right)))
 
 
-def _merge_place(existing: str | None, incoming: str | None, *, description: str, conflicts: list[str]) -> str | None:
+def _merge_place(
+    existing: str | None,
+    incoming: str | None,
+    *,
+    description: str,
+    conflicts: list[str],
+) -> str | None:
     """Merge two place values for one field, keeping the existing spelling.
 
     When both values are present and not equivalent, a message that starts with

@@ -47,6 +47,25 @@ package = false
 # import/ has its own environment and is validated separately.
 extend-exclude = ["import"]
 
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.isort]
+split-on-trailing-comma=false
+
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
 [tool.ruff.lint.per-file-ignores]
 # Django settings modules compose configuration via star imports by design.
 "memorymap_toolkit/settings/*.py" = ["F403", "F405"]

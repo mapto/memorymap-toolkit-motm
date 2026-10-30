@@ -20,7 +20,10 @@ from person_biography.spans import _merge_span, _span_intersection, _span_label
 
 
 def _combine_source_facts(
-    event_facts: _MutableBiography, metadata: Mapping[str, Any] | None, metadata_name: str, conflicts: list[str]
+    event_facts: _MutableBiography,
+    metadata: Mapping[str, Any] | None,
+    metadata_name: str,
+    conflicts: list[str],
 ) -> _MutableBiography:
     """Add one metadati record's birth and death values to a sheet's facts.
 
@@ -56,7 +59,11 @@ def _combine_source_facts(
 
         event_place = getattr(event_facts, f"{kind}_place")
         metadata_place = metadata.get(f"{kind}_place")
-        if event_place and metadata_place and not place_names_equivalent(event_place, metadata_place):
+        if (
+            event_place
+            and metadata_place
+            and not place_names_equivalent(event_place, metadata_place)
+        ):
             conflicts.append(
                 f"{event_facts.person_name!r} {kind} place: chronotopi "
                 f"{event_place!r} conflicts with {metadata_place!r} in "
@@ -70,7 +77,9 @@ def _combine_source_facts(
     return event_facts
 
 
-def _merge_biographies(existing: _MutableBiography, incoming: _MutableBiography, conflicts: list[str]) -> None:
+def _merge_biographies(
+    existing: _MutableBiography, incoming: _MutableBiography, conflicts: list[str]
+) -> None:
     """Fold a second source's facts for one person into ``existing``, in place.
 
     Called by ``build_person_biography_plan`` when a sheet or workbook resolves to

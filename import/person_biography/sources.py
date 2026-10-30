@@ -20,14 +20,30 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
+from models import MetadatiRecord
 from person_biography.identity import _clean_name, _identity_from_person_fields
-from person_biography.model import PersonBiographyConflictError, PersonBiographyError, _MutableBiography
+from person_biography.model import (
+    PersonBiographyConflictError,
+    PersonBiographyError,
+    _MutableBiography,
+)
 from person_biography.places import _clean_place, _merge_place, place_names_equivalent
 from person_biography.spans import _event_date_span, _merge_span, _record_span
 from utils import clean_str
 
 _BIRTH_WORDS = {"birth", "geburt"}
-_DEATH_WORDS = {"death", "died", "tod", "sterben", "gestorben", "verstorben", "murder", "mord", "ermordung", "ermordet"}
+_DEATH_WORDS = {
+    "death",
+    "died",
+    "tod",
+    "sterben",
+    "gestorben",
+    "verstorben",
+    "murder",
+    "mord",
+    "ermordung",
+    "ermordet",
+}
 _OTHER_SUBJECT_RE = re.compile(
     r"\b(?:des|der|meines|meiner|seines|seiner|ihres|ihrer|von)\s+"
     r"(?:vaters?|m[uü]tter|eltern|bruders?|schwester|ehemanns?|frau|"
@@ -59,10 +75,10 @@ def _classify_biographical_event(row: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _metadata_people(record: Mapping[str, Any], aliases: Mapping[str, str]):
+def _metadata_people(record: MetadatiRecord, aliases: Mapping[str, str]):
     """Collect metadati birth and death values for each person in a workbook.
 
-    ``record`` is the dict from ``read_person_record``. The main person and each
+    ``record`` is the ``MetadatiRecord`` from ``read_person_record``. The main person and each
     family member with a usable name are keyed by identity, so a relative's dates
     can be joined to the chronotopi sheet for the same person. If a key occurs
     twice, spans and places are merged, and a clash raises
@@ -72,27 +88,35 @@ def _metadata_people(record: Mapping[str, Any], aliases: Mapping[str, str]):
     death place field.
     """
     people: dict[str, dict[str, Any]] = {}
-    main_person = record.get("person") or {}
+    main_person = record.person
     main_key = _identity_from_person_fields(main_person, aliases)
     if main_key:
         people[main_key] = {
             "name": " ".join(
                 part
-                for part in (_clean_name(main_person.get("given_name")), _clean_name(main_person.get("family_name")))
+                for part in (
+                    _clean_name(main_person.get("given_name")),
+                    _clean_name(main_person.get("family_name")),
+                )
                 if part
             ),
             "birth_span": _record_span(main_person, "birth"),
-            "birth_place": _clean_place((record.get("birth_place") or {}).get("name")),
+            "birth_place": _clean_place(record.birth_place.get("name")),
             "death_span": _record_span(main_person, "death"),
             "death_place": None,
         }
 
-    for relative in record.get("family", []):
+    for relative in record.family:
         key = _identity_from_person_fields(relative, aliases)
         if not key:
             continue
         name = " ".join(
-            part for part in (_clean_name(relative.get("given_name")), _clean_name(relative.get("family_name"))) if part
+            part
+            for part in (
+                _clean_name(relative.get("given_name")),
+                _clean_name(relative.get("family_name")),
+            )
+            if part
         )
         candidate: dict[str, Any] = {
             "name": name,
@@ -136,7 +160,11 @@ def _metadata_people(record: Mapping[str, Any], aliases: Mapping[str, str]):
 
 
 def _collect_sheet_facts(
-    person_name: str, identity_key: str, rows: list[Mapping[str, Any]], source_label: str, conflicts: list[str]
+    person_name: str,
+    identity_key: str,
+    rows: list[Mapping[str, Any]],
+    source_label: str,
+    conflicts: list[str],
 ) -> _MutableBiography:
     """Build one chronotopi sheet's birth and death facts from its event rows.
 
@@ -155,7 +183,9 @@ def _collect_sheet_facts(
             continue
         facts.has_biographical_event = True
         event_label = clean_str(row.get("event_label", "")) or kind
-        event_context = f"{person_name!r} {kind} event {event_label!r} in {source_label!r}"
+        event_context = (
+            f"{person_name!r} {kind} event {event_label!r} in {source_label!r}"
+        )
         span = _event_date_span(row)
         place = _clean_place(row.get("place_name"))
         place_detail = _clean_place(row.get("place_detail"))
@@ -163,7 +193,10 @@ def _collect_sheet_facts(
             place = f"{place} ({place_detail})"
         if kind == "birth":
             facts.birth_span = _merge_span(
-                facts.birth_span, span, description=f"Chronotopi birth dates for {event_context}", conflicts=conflicts
+                facts.birth_span,
+                span,
+                description=f"Chronotopi birth dates for {event_context}",
+                conflicts=conflicts,
             )
             facts.birth_place = _merge_place(
                 facts.birth_place,
@@ -173,7 +206,10 @@ def _collect_sheet_facts(
             )
         else:
             facts.death_span = _merge_span(
-                facts.death_span, span, description=f"Chronotopi death dates for {event_context}", conflicts=conflicts
+                facts.death_span,
+                span,
+                description=f"Chronotopi death dates for {event_context}",
+                conflicts=conflicts,
             )
             facts.death_place = _merge_place(
                 facts.death_place,
@@ -200,7 +236,9 @@ def _rows_for_sheet(dataframe, workbook_name: str, sheet_name: str):
     if "source_workbook" in selected.columns:
         selected = selected[selected["source_workbook"].map(_basename) == workbook_name]
     if "name" in selected.columns:
-        selected = selected[selected["name"].map(_clean_name) == _clean_name(sheet_name)]
+        selected = selected[
+            selected["name"].map(_clean_name) == _clean_name(sheet_name)
+        ]
     return selected.to_dict("records")
 
 

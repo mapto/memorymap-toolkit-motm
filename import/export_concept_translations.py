@@ -77,7 +77,12 @@ def main() -> None:
 
     with connection_from_arguments(args) as connection:
         concepts = fetch_concepts(connection)
-    catalogs = bootstrap_catalogs(concepts, args["--machine-translate"], delay, existing_catalogs=existing_catalogs)
+    catalogs = bootstrap_catalogs(
+        concepts,
+        args["--machine-translate"],
+        delay,
+        existing_catalogs=existing_catalogs,
+    )
     for language in LANGUAGES:
         output = output_root / language / "LC_MESSAGES" / "concepts.po"
         write_po(output, language, catalogs[language])

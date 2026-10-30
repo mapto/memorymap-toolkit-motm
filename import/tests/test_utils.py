@@ -4,7 +4,13 @@ import math
 
 import pytest
 
-from utils import clean_str, extract_id_from_url, extract_url_map, extract_urls_from_text, is_empty
+from utils import (
+    clean_str,
+    extract_id_from_url,
+    extract_url_map,
+    extract_urls_from_text,
+    is_empty,
+)
 
 
 @pytest.mark.parametrize("value", [None, math.nan, "nan", "None", "   "])
@@ -19,7 +25,9 @@ def test_clean_str_drops_float_suffix_from_whole_numbers():
     assert clean_str(" 1.5 ") == "1.5"
 
 
-@pytest.mark.parametrize("value", [None, "", "  ", "nan", "None", "-", "\u2013", "\u2014"])
+@pytest.mark.parametrize(
+    "value", [None, "", "  ", "nan", "None", "-", "\u2013", "\u2014"]
+)
 def test_is_empty_accepts_missing_values_and_dash_placeholders(value):
     """is_empty() is True for missing values, blanks, and dash placeholders."""
     assert is_empty(value)
@@ -35,7 +43,10 @@ def test_extract_urls_from_text_returns_each_link_in_order():
     """extract_urls_from_text() lists every http and https link in a cell."""
     text = "Wiki https://en.example.org/A and http://de.example.org/B"
 
-    assert extract_urls_from_text(text) == ["https://en.example.org/A", "http://de.example.org/B"]
+    assert extract_urls_from_text(text) == [
+        "https://en.example.org/A",
+        "http://de.example.org/B",
+    ]
 
 
 def test_extract_urls_from_text_returns_empty_list_for_blank_cells():
@@ -47,9 +58,14 @@ def test_extract_urls_from_text_returns_empty_list_for_blank_cells():
 
 def test_extract_url_map_keys_urls_by_hostname_and_keeps_other_text():
     """extract_url_map() maps hostnames to URLs and returns the leftover text."""
-    url_map, remaining = extract_url_map("Wiki https://en.example.org/A and https://de.example.org/B more")
+    url_map, remaining = extract_url_map(
+        "Wiki https://en.example.org/A and https://de.example.org/B more"
+    )
 
-    assert url_map == {"en.example.org": "https://en.example.org/A", "de.example.org": "https://de.example.org/B"}
+    assert url_map == {
+        "en.example.org": "https://en.example.org/A",
+        "de.example.org": "https://de.example.org/B",
+    }
     assert remaining.split() == ["Wiki", "and", "more"]
 
 

@@ -59,6 +59,46 @@ def compute_super_regions(locations):
     return result
 
 
+def _find_column(ws, header):
+    """Return the 1-indexed column whose row-1 cell equals ``header``, or None when there is none."""
+    values = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
+    return values.index(header) + 1 if header in values else None
+
+
+def _insert_header_column(ws, column, header):
+    """Insert a blank column at ``column`` and write ``header`` into its first row."""
+    ws.insert_cols(column)
+    ws.cell(1, column).value = header  # type: ignore[reportAttributeAccessIssue]
+
+
+def _write_bag_of_words(ws, bow_col):
+    """Write each named row's bag of words into ``bow_col``.
+
+    Returns ``{row: (name, bow)}`` for the rows that have a name in column 1.
+    """
+    loc_bows = {}  # row -> (name, bow_set)
+    for r in range(2, ws.max_row + 1):
+        name = ws.cell(r, 1).value
+        if not name:
+            continue
+        bow = tokenize_location(name)
+        ws.cell(r, bow_col).value = " ".join(sorted(bow))  # type: ignore[reportAttributeAccessIssue]
+        loc_bows[r] = (str(name).strip(), bow)
+    return loc_bows
+
+
+def _fill_super_regions(ws, loc_bows, sr_col):
+    """Fill empty ``sr_col`` cells with the super-region of each row. Non-blank cells are kept."""
+    name_to_bow = {name: bow for _, (name, bow) in loc_bows.items()}
+    super_regions = compute_super_regions(name_to_bow)
+    for r, (name, _) in loc_bows.items():
+        existing = ws.cell(r, sr_col).value
+        if not existing or str(existing).strip() in ("", "nan"):
+            sr = super_regions.get(name, "")
+            if sr:
+                ws.cell(r, sr_col).value = sr
+
+
 def enrich_locations_xlsx(xlsx_path):
     """Add bag_of_words and super_region columns to an existing locations.xlsx.
 
@@ -76,53 +116,18 @@ def enrich_locations_xlsx(xlsx_path):
     ws = wb.active
     assert ws is not None
 
-    # Read header row
-    headers = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
-
-    # Ensure new columns exist
-    bow_col = None
-    sr_col = None
-    if "bag_of_words" in headers:
-        bow_col = headers.index("bag_of_words") + 1
-    if "super_region" in headers:
-        sr_col = headers.index("super_region") + 1
-
+    bow_col = _find_column(ws, "bag_of_words")
+    sr_col = _find_column(ws, "super_region")
     if bow_col is None:
         bow_col = 2  # insert after column 1
-        ws.insert_cols(2)
-        ws.cell(1, 2).value = "bag_of_words"  # type: ignore[reportAttributeAccessIssue]
+        _insert_header_column(ws, bow_col, "bag_of_words")
         # Shift sr_col if it existed
         if sr_col is not None:
             sr_col += 1
-        # Re-read headers after insert
-        headers = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
-
     if sr_col is None:
         sr_col = bow_col + 1
-        ws.insert_cols(sr_col)
-        ws.cell(1, sr_col).value = "super_region"  # type: ignore[reportAttributeAccessIssue]
-        headers = [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
+        _insert_header_column(ws, sr_col, "super_region")
 
-    # Build bag-of-words for all locations
-    loc_bows = {}  # row -> (name, bow_set)
-    for r in range(2, ws.max_row + 1):
-        name = ws.cell(r, 1).value
-        if not name:
-            continue
-        bow = tokenize_location(name)
-        ws.cell(r, bow_col).value = " ".join(sorted(bow))  # type: ignore[reportAttributeAccessIssue]
-        loc_bows[r] = (str(name).strip(), bow)
-
-    # Compute super-regions
-    name_to_bow = {name: bow for _, (name, bow) in loc_bows.items()}
-    super_regions = compute_super_regions(name_to_bow)
-
-    # Write super-region column (only if currently empty)
-    for r, (name, _) in loc_bows.items():
-        existing = ws.cell(r, sr_col).value
-        if not existing or str(existing).strip() in ("", "nan"):
-            sr = super_regions.get(name, "")
-            if sr:
-                ws.cell(r, sr_col).value = sr
-
+    loc_bows = _write_bag_of_words(ws, bow_col)
+    _fill_super_regions(ws, loc_bows, sr_col)
     wb.save(xlsx_path)

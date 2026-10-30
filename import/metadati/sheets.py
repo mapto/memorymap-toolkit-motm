@@ -4,9 +4,9 @@ A metadati workbook has a main sheet, named "Scheda individuale" or, when that
 name is missing, the active sheet. It lists fields as key-value rows: the German
 label in column A, the value in column B, and an optional extra value in column
 C. The "Familie" sheet is a table of relatives whose rows start at row 4 and span
-seven columns. The parsers here turn both sheets into plain dicts, so the
-workbook layout is handled in one place and the API code never sees spreadsheet
-cells.
+seven columns. The parsers here turn both sheets into a ``MetadatiRecord`` whose
+person, birth place, and family fields are dicts, so the workbook layout is
+handled in one place and the API code never sees spreadsheet cells.
 
 Field labels are compared as written, and source labels such as "Quelle 2 – Typ"
 are read by pattern. Unknown labels are ignored. ``read_person_record`` is the
@@ -20,6 +20,7 @@ import re
 
 from openpyxl import load_workbook
 
+from metadati.field_labels import person_field_labels
 from metadati.values import (
     _date_interval,
     _split_biographical_date_range,
@@ -28,6 +29,7 @@ from metadati.values import (
     parse_coordinates,
     parse_source_label,
 )
+from models import Interview, MetadatiRecord
 from timespan import parse_date, parse_date_range
 
 # ---------------------------------------------------------------------------
@@ -83,8 +85,12 @@ def _update_birth_place(birth_place, value_str, extra_str):
     "Ortsname:" entry, because the first line of the value is then read.
     """
     metadata = " | ".join(value for value in (value_str, extra_str) if value)
-    name_match = re.search(r"(?:^|\||\n)\s*Ortsname\s*:\s*([^|\r\n]+)", metadata, flags=re.IGNORECASE)
-    birth_place["name"] = name_match.group(1).strip() if name_match else value_str.splitlines()[0].strip()
+    name_match = re.search(
+        r"(?:^|\||\n)\s*Ortsname\s*:\s*([^|\r\n]+)", metadata, flags=re.IGNORECASE
+    )
+    birth_place["name"] = (
+        name_match.group(1).strip() if name_match else value_str.splitlines()[0].strip()
+    )
 
     for part in (p.strip() for p in re.split(r"\||\r?\n", metadata) if p.strip()):
         key, separator, detail = part.partition(":")
@@ -100,6 +106,12 @@ def _update_birth_place(birth_place, value_str, extra_str):
             birth_place["wikidata_id"] = detail
 
 
+# Person labels whose value is stored as written (``plain``) and labels whose
+# value is stored after ``clean_metadata_value`` (``cleaned``). Both maps are read
+# from data/metadati_person_fields.json.
+_PLAIN_PERSON_FIELDS, _CLEANED_PERSON_FIELDS = person_field_labels()
+
+
 def _parse_person_field(person, birth_place, field, value_str, extra_str):
     """Store one key-value row in the person dict or the birth-place dict.
 
@@ -110,43 +122,28 @@ def _parse_person_field(person, birth_place, field, value_str, extra_str):
     ignored. ``_parse_person_sheet`` calls this once per row. Mutates both dicts
     and returns None.
     """
-    if field == "Vorname":
-        person["given_name"] = value_str
-    elif field in {"ehem. Vorname", "ehemaliger Vorname"}:
-        person["previous_given_name"] = value_str
-    elif field == "Nachname":
-        person["family_name"] = value_str
-    elif field in {"ehem. Nachname", "ehemaliger Nachname"}:
-        person["previous_family_name"] = value_str
-    elif field == "Geschlecht":
-        person["gender"] = value_str
+    if field in _PLAIN_PERSON_FIELDS:
+        person[_PLAIN_PERSON_FIELDS[field]] = value_str
+    elif field in _CLEANED_PERSON_FIELDS:
+        person[_CLEANED_PERSON_FIELDS[field]] = clean_metadata_value(value_str)
     elif field == "Geburtsdatum":
         person["birth_date"] = parse_date(value_str) if value_str else None
         person["birth_date_interval"] = _date_interval(value_str)
     elif field in {"Verfolgtengruppe NS", "Verfolgtengruppe(n) NS"}:
         person["attributes"]["ns_persecution_group"] = value_str
-    elif field == "Schulbildung / Abschluss":
-        person["education"] = clean_metadata_value(value_str)
-    elif field == "Beruf (zum Zeitpunkt der Emigration)":
-        person["occupation_at_emigration"] = clean_metadata_value(value_str)
-    elif field == "Beruf (zum Zeitpunkt der Quelle)":
-        person["occupation_at_source"] = clean_metadata_value(value_str)
-    elif field == "Wohnort zum Zeitpunkt der Quelle":
-        person["residence_at_source"] = clean_metadata_value(value_str)
     elif field == "Geburtsort":
         _update_birth_place(birth_place, value_str, extra_str)
 
 
-def _new_interview():
-    """Return an empty interview dict with the keys the source parsers fill.
+def _new_interview() -> Interview:
+    """Return an empty ``Interview`` for the source parsers to fill.
 
-    The keys are ``type``, ``place``, ``date``, ``interviewer``, ``archive_id``,
-    and ``url``, all None. ``_parse_source_field`` pads the list with these entries,
-    so that a "Quelle 3" row can be stored before the rows for sources 1 and 2.
-    This keeps each source number equal to its list position. Entries that stay
-    empty are dropped by ``_parse_person_sheet``.
+    ``_parse_source_field`` pads the list with these entries, so that a "Quelle 3"
+    row can be stored before the rows for sources 1 and 2. This keeps each source
+    number equal to its list position. Entries that stay empty are dropped by
+    ``_parse_person_sheet``.
     """
-    return {"type": None, "place": None, "date": None, "interviewer": None, "archive_id": None, "url": None}
+    return Interview()
 
 
 def _parse_source_field(field, value, value_str, interviews):
@@ -173,21 +170,21 @@ def _parse_source_field(field, value, value_str, interviews):
     current = interviews[index - 1]
 
     if subfield == "Typ":
-        current["type"] = clean_value(value)
+        current.type = clean_value(value)
     elif subfield == "Ort":
-        current["place"] = clean_value(value)
+        current.place = clean_value(value)
     elif subfield == "Datum":
-        current["date"] = parse_date(value_str) if value_str else None
+        current.date = parse_date(value_str) if value_str else None
     elif subfield == "Gesprächspartner/in":
-        current["interviewer"] = clean_value(value)
+        current.interviewer = clean_value(value)
     elif subfield == "Bezeichnung":
         interviewer, archive_id = parse_source_label(value)
-        current["interviewer"] = interviewer
-        current["archive_id"] = archive_id
+        current.interviewer = interviewer
+        current.archive_id = archive_id
     elif subfield == "Handle/URL":
-        current["url"] = clean_value(value)
+        current.url = clean_value(value)
     elif subfield == "ID":
-        current["archive_id"] = clean_value(value)
+        current.archive_id = clean_value(value)
 
 
 def _parse_person_sheet(rows):
@@ -214,7 +211,12 @@ def _parse_person_sheet(rows):
         "residence_at_source": None,
         "attributes": {},
     }
-    birth_place = {"name": None, "coordinates": None, "wikidata_id": None, "regions": []}
+    birth_place = {
+        "name": None,
+        "coordinates": None,
+        "wikidata_id": None,
+        "regions": [],
+    }
     interviews = []
     identifier = None
     in_sources_section = False
@@ -242,12 +244,12 @@ def _parse_person_sheet(rows):
         for interview in interviews
         if any(
             [
-                interview["type"],
-                interview["place"],
-                interview["date"],
-                interview["interviewer"],
-                interview["archive_id"],
-                interview["url"],
+                interview.type,
+                interview.place,
+                interview.date,
+                interview.interviewer,
+                interview.archive_id,
+                interview.url,
             ]
         )
     ]
@@ -269,8 +271,12 @@ def _parse_family_sheet(sheet):
         if all(cell is None for cell in row):
             continue
         (_, relation, given_name, family_name, birth_date_raw, birth_place, notes) = row
-        birth_date_interval, death_date_interval = _split_biographical_date_range(birth_date_raw)
-        birth_date, death_date = parse_date_range(str(birth_date_raw)) if birth_date_raw else (None, None)
+        birth_date_interval, death_date_interval = _split_biographical_date_range(
+            birth_date_raw
+        )
+        birth_date, death_date = (
+            parse_date_range(str(birth_date_raw)) if birth_date_raw else (None, None)
+        )
         family.append(
             {
                 "relation": clean_value(relation),
@@ -287,27 +293,28 @@ def _parse_family_sheet(sheet):
     return family
 
 
-def read_person_record(xlsx_path, sheet_name="Scheda individuale"):
-    """Parse one metadati workbook into the record dict used by the importer.
+def read_person_record(xlsx_path, sheet_name="Scheda individuale") -> MetadatiRecord:
+    """Parse one metadati workbook into a ``MetadatiRecord``.
 
     Reads the sheet named ``sheet_name``, or the active sheet when that name is
     missing, and the "Familie" sheet when it exists. The workbook is opened with
-    openpyxl and never saved. Returns a dict with the keys ``identifier``,
-    ``person``, ``birth_place``, ``interviews``, and ``family``. An assertion
-    checks that a sheet was found. Called by ``importer.import_from_xlsx`` and by
-    other packages that need the parsed data without the API.
+    openpyxl and never saved. An assertion checks that a sheet was found. Called
+    by ``importer.import_from_xlsx`` and by other packages that need the parsed
+    data without the API.
     """
     wb = load_workbook(xlsx_path)
     sheet = wb[sheet_name] if sheet_name in wb.sheetnames else wb.active
     assert sheet is not None, f"No sheet found in {xlsx_path}"
 
-    identifier, person, birth_place, interviews = _parse_person_sheet(_read_sheet_rows(sheet))
+    identifier, person, birth_place, interviews = _parse_person_sheet(
+        _read_sheet_rows(sheet)
+    )
     family = _parse_family_sheet(wb["Familie"]) if "Familie" in wb.sheetnames else []
 
-    return {
-        "identifier": identifier,
-        "person": person,
-        "birth_place": birth_place,
-        "interviews": interviews,
-        "family": family,
-    }
+    return MetadatiRecord(
+        identifier=identifier,
+        person=person,
+        birth_place=birth_place,
+        interviews=interviews,
+        family=family,
+    )

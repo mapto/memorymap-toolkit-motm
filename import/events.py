@@ -14,19 +14,31 @@ Example, as the notebook calls it::
 
     event_id = create_event_from_row(
         row, protagonist, locations_db, start_location,
-        concept_resolver=taxonomy_import.resolve_concept,
-        location_concept_resolver=taxonomy_import.resolve_location_exact,
-        time_concept_resolver=taxonomy_import.resolve_time_period,
-        person_concept_resolver=taxonomy_import.resolve_person,
+        resolvers=EventResolvers(
+            concept_resolver=taxonomy_import.resolve_concept,
+            location_concept_resolver=taxonomy_import.resolve_location_exact,
+            time_concept_resolver=taxonomy_import.resolve_time_period,
+            person_concept_resolver=taxonomy_import.resolve_person,
+        ),
     )
 """
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, NamedTuple
 
 import regex as re
 
 # import re
 from fuzzywuzzy import fuzz
 
-from api_client import api_post, get_or_create_concept, get_or_create_timespan, get_or_create_url, get_person_id
+from api_client import (
+    api_post,
+    get_or_create_concept,
+    get_or_create_timespan,
+    get_or_create_url,
+    get_person_id,
+)
 from locations import get_or_create_location
 from taxonomy import parse_mmd_taxonomy  # noqa: F401
 from timespan import parse_date
@@ -125,14 +137,28 @@ def classify_lifecycle(*texts):
     return "altro"
 
 
-def prepare_event_data(row):
+@dataclass(frozen=True)
+class EventData:
+    """Normalized label and place fields for one event.
+
+    ``location_name`` is ``place_name`` with any place detail appended in
+    parentheses, which is the name ``create_event_locations`` looks up.
+    """
+
+    event_label: str
+    place_name: str
+    location_name: str
+
+
+def prepare_event_data(row) -> EventData | None:
     """Normalize the label and place fields that an event needs, or reject it.
 
     Returns None when the event label or place name is blank, so that
     ``create_event_from_row`` returns None for that row before any API call.
     With a place detail, the location name becomes ``place (detail)``, which is
     the name ``create_event_locations`` looks up. The function is pure and
-    returns a dict with ``event_label``, ``place_name``, and ``location_name``.
+    returns an ``EventData`` with ``event_label``, ``place_name``, and
+    ``location_name``.
     """
     event_label = clean_str(row.get("event_label", ""))
     if not event_label:
@@ -144,13 +170,21 @@ def prepare_event_data(row):
 
     place_detail = clean_str(row.get("place_detail", ""))
     location_name = f"{place_name} ({place_detail})" if place_detail else place_name
-    return {"event_label": event_label, "place_name": place_name, "location_name": location_name}
+    return EventData(
+        event_label=event_label, place_name=place_name, location_name=location_name
+    )
 
 
-def create_event_locations(row, event_data, locations_db=None, start_location=None, location_concept_resolver=None):
+def create_event_locations(
+    row,
+    event_data,
+    locations_db=None,
+    start_location=None,
+    location_concept_resolver=None,
+):
     """Create the end and optional start locations for an event.
 
-    The end location is ``event_data["location_name"]``, which includes any
+    The end location is ``event_data.location_name``, which includes any
     place detail. The start location is created only when ``start_location`` is
     non-blank and differs from that name; otherwise the start ID is None.
     ``locations_db`` supplies canonical names and coordinates. Each location goes
@@ -165,14 +199,14 @@ def create_event_locations(row, event_data, locations_db=None, start_location=No
         "locations_db": locations_db,
     }
     if location_concept_resolver:
-        concept_id = location_concept_resolver(event_data["location_name"])
+        concept_id = location_concept_resolver(event_data.location_name)
         if concept_id:
             location_kwargs["concept_id"] = concept_id
-    location_id = get_or_create_location(event_data["location_name"], **location_kwargs)
+    location_id = get_or_create_location(event_data.location_name, **location_kwargs)
 
     normalized_start = clean_str(start_location) if start_location else ""
     start_location_id = None
-    if normalized_start and normalized_start != event_data["location_name"]:
+    if normalized_start and normalized_start != event_data.location_name:
         start_kwargs = {"locations_db": locations_db}
         if location_concept_resolver:
             concept_id = location_concept_resolver(normalized_start)
@@ -197,12 +231,18 @@ def create_event_timespan(row):
     end_iso = parse_date(clean_str(row.get("date_end", "")))
     timespan_id = None
     if start_iso or end_iso:
-        timespan_id = get_or_create_timespan(start_iso, end_iso, certainty=date_certainty or None)
+        timespan_id = get_or_create_timespan(
+            start_iso, end_iso, certainty=date_certainty or None
+        )
     return timespan_id, date_certainty
 
 
 def resolve_event_concepts(
-    row, protagonist=None, concept_resolver=None, time_concept_resolver=None, person_concept_resolver=None
+    row,
+    protagonist=None,
+    concept_resolver=None,
+    time_concept_resolver=None,
+    person_concept_resolver=None,
 ):
     """Resolve the row's categories, date label, and protagonist to concept IDs.
 
@@ -220,7 +260,9 @@ def resolve_event_concepts(
             categories.append(value)
 
     resolver = concept_resolver or get_or_create_concept
-    concept_ids = [concept_id for concept_id in (resolver(c) for c in categories) if concept_id]
+    concept_ids = [
+        concept_id for concept_id in (resolver(c) for c in categories) if concept_id
+    ]
     if time_concept_resolver:
         time_concept_id = time_concept_resolver(clean_str(row.get("date_label", "")))
         if time_concept_id and time_concept_id not in concept_ids:
@@ -253,55 +295,75 @@ def resolve_event_urls(external_links):
     return url_ids
 
 
-def build_event_payload(
-    event_data, lifecycle, date_certainty, timespan_id, location_id, start_location_id, person_id, concept_ids, url_ids
-):
+class EventResolvers(NamedTuple):
+    """Optional callables that map source labels to concept IDs.
+
+    ``concept_resolver`` maps each category label. ``location_concept_resolver``
+    maps a location name, ``time_concept_resolver`` maps ``date_label``, and
+    ``person_concept_resolver`` maps the protagonist. ``None`` for
+    ``concept_resolver`` falls back to ``get_or_create_concept``; ``None`` for any
+    other field adds no concept of that kind.
+    """
+
+    concept_resolver: Callable[[str], Any] | None = None
+    location_concept_resolver: Callable[[str], Any] | None = None
+    time_concept_resolver: Callable[[str], Any] | None = None
+    person_concept_resolver: Callable[[str], Any] | None = None
+
+
+class EventLinks(NamedTuple):
+    """IDs of the records that one event links to, as resolved by the helpers.
+
+    A falsy ID, or an empty list, leaves that relationship out of the payload.
+    """
+
+    timespan_id: Any
+    location_id: Any
+    start_location_id: Any
+    person_id: Any
+    concept_ids: list[Any]
+    url_ids: list[Any]
+
+
+def build_event_payload(event_data, lifecycle, date_certainty, links):
     """Build the JSON body for a ``POST`` to ``events`` from resolved parts.
 
     ``description``, ``lifecycle``, and ``is_confirmed`` are always present.
     ``is_confirmed`` is True only when the certainty is "certain", compared
-    case-insensitively. Relationship keys are added only when their value is
-    truthy, so empty relationships are omitted. The function is pure and returns
-    the payload dict.
+    case-insensitively. Relationship keys come from ``links`` (an ``EventLinks``)
+    and are added only when their value is truthy, so empty relationships are
+    omitted. The function is pure and returns the payload dict.
     """
     payload = {
-        "description": event_data["event_label"],
+        "description": event_data.event_label,
         "lifecycle": lifecycle,
         "is_confirmed": date_certainty.lower() == "certain",
     }
-    if timespan_id:
-        payload["timespan"] = timespan_id
-    if location_id:
-        payload["end_location"] = location_id
-    if start_location_id:
-        payload["start_location"] = start_location_id
-    if person_id:
-        payload["persons"] = [person_id]
-    if concept_ids:
-        payload["concepts"] = concept_ids
-    if url_ids:
-        payload["urls"] = url_ids
+    if links.timespan_id:
+        payload["timespan"] = links.timespan_id
+    if links.location_id:
+        payload["end_location"] = links.location_id
+    if links.start_location_id:
+        payload["start_location"] = links.start_location_id
+    if links.person_id:
+        payload["persons"] = [links.person_id]
+    if links.concept_ids:
+        payload["concepts"] = links.concept_ids
+    if links.url_ids:
+        payload["urls"] = links.url_ids
     return payload
 
 
 def create_event_from_row(
-    row,
-    protagonist,
-    locations_db=None,
-    start_location=None,
-    *,
-    concept_resolver=None,
-    location_concept_resolver=None,
-    time_concept_resolver=None,
-    person_concept_resolver=None,
+    row, protagonist, locations_db=None, start_location=None, *, resolvers=None
 ):
     """Create one Event in the Memory Map API from a chronotopi row.
 
     ``chronotopi.ipynb`` calls this once per row. Helpers create or reuse the
     timespan, locations, concepts, person, and URLs, and then one ``events`` POST
     links them: description, lifecycle, timespan, is_confirmed, end_location,
-    start_location, persons, concepts, and urls. An omitted optional resolver
-    adds no concept of that kind.
+    start_location, persons, concepts, and urls. The concept resolvers are
+    optional and travel in ``resolvers``.
 
     Args:
         row: Mapping or pandas Series with the chronotopi source columns, such
@@ -311,11 +373,9 @@ def create_event_from_row(
         locations_db: Locations database for canonical names and coordinates.
         start_location: Previous place for this person, from the notebook's
             preparation cell. Blank means no start location.
-        concept_resolver: Maps each category label to a concept ID. Defaults to
-            ``get_or_create_concept``.
-        location_concept_resolver: Maps a location name to a concept ID.
-        time_concept_resolver: Maps ``date_label`` to a concept ID.
-        person_concept_resolver: Maps the protagonist to a concept ID.
+        resolvers: ``EventResolvers`` with the concept resolvers. Defaults to
+            ``EventResolvers()``, so categories use ``get_or_create_concept`` and
+            location, time, and person concepts are not added.
 
     Returns:
         The new Event ID, or None when the label or place is missing or the POST
@@ -324,36 +384,41 @@ def create_event_from_row(
     Side effects are API calls from each helper and progress lines on stdout.
     Only the final POST is caught; exceptions from the helpers propagate.
     """
+    if resolvers is None:
+        resolvers = EventResolvers()
     event_data = prepare_event_data(row)
-    print(f"Creating event: {event_data['event_label'] if event_data else ''}")
+    print(f"Creating event: {event_data.event_label if event_data else ''}")
     if event_data is None:
         print(f"Failed to create event due to missing label: {row}")
         return None
-    print(f"End place: {event_data['place_name']}")
+    print(f"End place: {event_data.place_name}")
 
     location_id, start_location_id = create_event_locations(
         row,
         event_data,
         locations_db=locations_db,
         start_location=start_location,
-        location_concept_resolver=location_concept_resolver,
+        location_concept_resolver=resolvers.location_concept_resolver,
     )
-    print(f"End location: [{location_id}] {event_data['location_name']}")
-    print(f"Start location: [{start_location_id}] {clean_str(start_location) if start_location else ''}")
+    print(f"End location: [{location_id}] {event_data.location_name}")
+    start_label = clean_str(start_location) if start_location else ""
+    print(f"Start location: [{start_location_id}] {start_label}")
 
     timespan_id, date_certainty = create_event_timespan(row)
     print(f"Timespan: [{timespan_id}]")
 
     # Classify the life-journey stage
-    lifecycle = classify_lifecycle(row.get("place_category"), row.get("event_type"), event_data["event_label"])
+    lifecycle = classify_lifecycle(
+        row.get("place_category"), row.get("event_type"), event_data.event_label
+    )
     print(f"Lifecycle: {lifecycle}")
 
     concept_ids = resolve_event_concepts(
         row,
         protagonist=protagonist,
-        concept_resolver=concept_resolver,
-        time_concept_resolver=time_concept_resolver,
-        person_concept_resolver=person_concept_resolver,
+        concept_resolver=resolvers.concept_resolver,
+        time_concept_resolver=resolvers.time_concept_resolver,
+        person_concept_resolver=resolvers.person_concept_resolver,
     )
 
     # Resolve the protagonist to a Person
@@ -363,28 +428,26 @@ def create_event_from_row(
     url_ids = resolve_event_urls(row.get("external_links", ""))
     print(f"Links: {url_ids}")
 
-    payload = build_event_payload(
-        event_data,
-        lifecycle,
-        date_certainty,
-        timespan_id,
-        location_id,
-        start_location_id,
-        person_id,
-        concept_ids,
-        url_ids,
+    links = EventLinks(
+        timespan_id=timespan_id,
+        location_id=location_id,
+        start_location_id=start_location_id,
+        person_id=person_id,
+        concept_ids=concept_ids,
+        url_ids=url_ids,
     )
+    payload = build_event_payload(event_data, lifecycle, date_certainty, links)
 
     print(f"Payload: {payload}")
     # Create event via API
     try:
         event = api_post("events", payload, fail_on_error=False)
         if event is None:
-            print(f"Failed to create event: {event_data['event_label']}")
+            print(f"Failed to create event: {event_data.event_label}")
             return None
         return event.get("id")
     except Exception as e:
-        print(f"Error creating event {event_data['event_label']}: {e}")
+        print(f"Error creating event {event_data.event_label}: {e}")
         return None
 
 

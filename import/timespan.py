@@ -130,8 +130,12 @@ MONTHS_DE = {
 }
 
 NAMED_PERIODS = {
-    "1. weltkrieg": Timespan(date(1914, 7, 28), date(1918, 11, 11), is_point=False, certainty="estimated"),
-    "2. weltkrieg": Timespan(date(1939, 9, 1), date(1945, 9, 2), is_point=False, certainty="estimated"),
+    "1. weltkrieg": Timespan(
+        date(1914, 7, 28), date(1918, 11, 11), is_point=False, certainty="estimated"
+    ),
+    "2. weltkrieg": Timespan(
+        date(1939, 9, 1), date(1945, 9, 2), is_point=False, certainty="estimated"
+    ),
 }
 
 
@@ -166,8 +170,7 @@ def _is_estimated_expr(s: str) -> bool:
     s = s.strip()
     if re.fullmatch(r"(\d{3})\?", s):
         return True
-    s = s.rstrip("*").rstrip("?").strip()
-    s = re.sub(r"\s+", " ", s)
+    s = _strip_date_markers(s)
     if re.fullmatch(r"(\d{4})er\s+jahre", s, re.IGNORECASE):
         return True
     if re.fullmatch(r"(\d{4})", s):
@@ -219,41 +222,75 @@ def _parse_partial_date_range(s: str) -> tuple[date, date] | None:
     (datetime.date(1896, 6, 6), datetime.date(1896, 6, 6))
     """
     s = s.strip()
+    fuzzy = re.fullmatch(r"(\d{3})\?", s)
+    if fuzzy:
+        return _decade_span(int(fuzzy.group(1) + "0"))
 
-    # Fuzzy year (194?) — before stripping ?
-    m = re.fullmatch(r"(\d{3})\?", s)
-    if m:
-        year = int(m.group(1) + "0")
-        return date(year, 1, 1), date(year + 9, 12, 31)
+    s = _strip_date_markers(s)
+    for parse in (_parse_numeric_date, _parse_named_month_date, _parse_year_or_decade):
+        result = parse(s)
+        if result is not None:
+            return result
+    return None
 
+
+def _strip_date_markers(s: str) -> str:
+    """Remove trailing ``*`` and ``?`` markers and collapse runs of whitespace.
+
+    ``_parse_partial_date_range`` and ``_is_estimated_expr`` both normalize
+    text this way before matching it against date patterns.
+    """
     s = s.rstrip("*").rstrip("?").strip()
-    s = re.sub(r"\s+", " ", s)
+    return re.sub(r"\s+", " ", s)
 
+
+def _single_day(year: int, month: int, day: int) -> tuple[date, date]:
+    """Return a one-day span as a ``(start, end)`` pair with equal ends."""
+    d = date(year, month, day)
+    return d, d
+
+
+def _decade_span(first_year: int) -> tuple[date, date]:
+    """Return the ten years from 1 January of ``first_year`` to 31 December of the last."""
+    return date(first_year, 1, 1), date(first_year + 9, 12, 31)
+
+
+def _parse_numeric_date(s: str) -> tuple[date, date] | None:
+    """Parse an ISO datetime prefix, DD/MM/YYYY, or DD.MM.YYYY as one day.
+
+    >>> _parse_numeric_date("1941-08-25 00:00:00")
+    (datetime.date(1941, 8, 25), datetime.date(1941, 8, 25))
+    >>> _parse_numeric_date("Januar 1934") is None
+    True
+    """
     # ISO datetime: 1941-08-25 00:00:00
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
     if m:
-        d = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        return d, d
+        return _single_day(int(m.group(1)), int(m.group(2)), int(m.group(3)))
 
     # DD/MM/YYYY
     m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
     if m:
-        d = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-        return d, d
+        return _single_day(int(m.group(3)), int(m.group(2)), int(m.group(1)))
 
     # DD.MM.YYYY
     m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", s)
     if m:
-        d = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-        return d, d
+        return _single_day(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    return None
 
+
+def _parse_named_month_date(s: str) -> tuple[date, date] | None:
+    """Parse ``DD. MonthName YYYY`` as one day and ``MonthName YYYY`` as a whole month.
+
+    Returns None when the month name is not in ``MONTHS_DE``.
+    """
     # DD. MonthName YYYY
     m = re.fullmatch(r"(\d{1,2})\.?\s+([a-zäöü]+\.?)\s+(\d{4})", s, re.IGNORECASE)
     if m:
         month = MONTHS_DE.get(m.group(2).lower().rstrip("."))
         if month:
-            d = date(int(m.group(3)), month, int(m.group(1)))
-            return d, d
+            return _single_day(int(m.group(3)), month, int(m.group(1)))
 
     # MonthName YYYY → full month range
     m = re.fullmatch(r"([a-zäöü]+\.?)\s+(\d{4})", s, re.IGNORECASE)
@@ -262,20 +299,190 @@ def _parse_partial_date_range(s: str) -> tuple[date, date] | None:
         if month:
             year = int(m.group(2))
             return date(year, month, 1), _last_day(year, month)
+    return None
 
+
+def _parse_year_or_decade(s: str) -> tuple[date, date] | None:
+    """Parse ``1930er Jahre`` as a decade and a plain ``1923`` as a whole year."""
     # Decade: 1930er Jahre
     m = re.fullmatch(r"(\d{4})er\s+jahre", s, re.IGNORECASE)
     if m:
-        year = int(m.group(1))
-        return date(year, 1, 1), date(year + 9, 12, 31)
+        return _decade_span(int(m.group(1)))
 
     # Plain year → full year range
     m = re.fullmatch(r"(\d{4})", s)
     if m:
         year = int(m.group(1))
         return date(year, 1, 1), date(year, 12, 31)
-
     return None
+
+
+def _parse_ende(part: str) -> tuple[date, date] | None:
+    """Map an ``Ende YYYY`` expression to 31 December of that year.
+
+    ``_try_range`` and the single-value branch call this before
+    ``_parse_partial_date_range``. ``Ende 1942`` means "at the end of 1942",
+    so the point is 31 December 1942 rather than the whole year. Returns None
+    for other text, so the caller can fall back to that function.
+    """
+    m = re.fullmatch(r"ende\s+(\d{4})", part.strip(), re.IGNORECASE)
+    if m:
+        d = date(int(m.group(1)), 12, 31)
+        return d, d
+    return None
+
+
+def _certainty(estimated: bool, *parts: str) -> str | None:
+    """Return ``"estimated"`` when a span is imprecise, otherwise None.
+
+    ``estimated`` is True when ``_split_qualifiers`` removed a qualifier such as
+    ``ca.``. Otherwise any part (one side of a range, or the single expression)
+    that ``_is_estimated_expr`` accepts, or that starts with ``Ende YYYY``, makes
+    the span estimated. So a year-only or qualified date is marked
+    ``"estimated"`` rather than left as None.
+    """
+    if estimated:
+        return "estimated"
+    for p in parts:
+        if _is_estimated_expr(p) or re.match(r"(?i)ende\s+\d{4}", p.strip()):
+            return "estimated"
+    return None
+
+
+def _try_range(left: str, right: str, estimated: bool) -> Timespan:
+    """Build a range from the expressions on either side of a separator.
+
+    ``_parse_expression`` calls this for each en dash, hyphen, or slash
+    separator. The start comes from the left expression and the end from the
+    right one, each at its full precision. When only the left side parses,
+    the span covers that side alone. When the left side does not parse, the
+    result is empty even when the right side does, so that end date is
+    discarded.
+    """
+    start_range = _parse_ende(left) or _parse_partial_date_range(left)
+    end_range = _parse_ende(right) or _parse_partial_date_range(right)
+    if start_range is None:
+        return Timespan()
+    end = end_range[1] if end_range else start_range[1]
+    return Timespan(
+        start_range[0],
+        end,
+        is_point=False,
+        certainty=_certainty(estimated, left, right),
+    )
+
+
+def _split_qualifiers(s: str) -> tuple[bool, str]:
+    """Remove leading qualifiers and parenthesized notes from one expression.
+
+    Returns ``(estimated, cleaned)``, where ``estimated`` is True when a
+    qualifier such as ``ca.``, ``vor``, or ``nach`` was removed.
+    """
+    qualifiers = (
+        r"^(ca\.\s*|ab\s+|vor\s+|nach\s+dem\s+|nach\s+|bis\s+|während\s+des\s+\w+\s*)"
+    )
+    estimated = bool(re.match(qualifiers, s, re.IGNORECASE))
+    s_clean = re.sub(qualifiers, "", s, flags=re.IGNORECASE).strip()
+
+    # Strip trailing annotations like "(ca. 2 Monate)"
+    s_clean = re.sub(r"\(.*?\)", "", s_clean).strip()
+    return estimated, s_clean
+
+
+def _normalize_raw_text(raw: Any) -> str:
+    """Convert one raw spreadsheet value into the text that ``parse_timespan`` reads.
+
+    Excel may expose integer years as floats, and some chronotopi sheets use a
+    year-first dotted date format alongside the usual German day-first one.
+    """
+    s = str(raw).strip().strip('"').strip()
+
+    if re.fullmatch(r"\d{4}\.0", s):
+        s = s[:-2]
+    year_first_dotted = re.fullmatch(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", s)
+    if year_first_dotted:
+        year, month, day = year_first_dotted.groups()
+        s = f"{year}-{int(month):02d}-{int(day):02d}"
+
+    # A few source labels omit the space after the day dot (for example,
+    # ``03.Juli 1880``); normalize that spelling before parsing German dates.
+    return re.sub(r"(?<=\d)\.(?=[A-Za-zÄÖÜäöü])", ". ", s)
+
+
+def _parse_year_range(s: str, estimated: bool) -> Timespan | None:
+    """Parse a plain year range such as 1928-1932, 1936-38, or 1938-194?.
+
+    Returns None when ``s`` has none of these forms.
+    """
+    m = re.fullmatch(r"(\d{4})-(\d{4})", s)
+    if m:
+        cert = _certainty(estimated, m.group(1), m.group(2))
+        return Timespan(
+            date(int(m.group(1)), 1, 1),
+            date(int(m.group(2)), 12, 31),
+            is_point=False,
+            certainty=cert,
+        )
+
+    # YYYY-YY (short end year like 1936-38 → 1936-1938)
+    m = re.fullmatch(r"(\d{4})-(\d{2})", s)
+    if m:
+        century = m.group(1)[:2]
+        end_year = int(century + m.group(2))
+        return Timespan(
+            date(int(m.group(1)), 1, 1),
+            date(end_year, 12, 31),
+            is_point=False,
+            certainty=_certainty(estimated, m.group(1), m.group(2)),
+        )
+
+    # YYYY-YYY? (fuzzy short end year like 1938-194? → 1938 to 1940–1949)
+    m = re.fullmatch(r"(\d{4})-(\d{3})\?", s)
+    if m:
+        end_decade = int(m.group(2) + "0")
+        return Timespan(
+            date(int(m.group(1)), 1, 1),
+            date(end_decade + 9, 12, 31),
+            is_point=False,
+            certainty="estimated",
+        )
+    return None
+
+
+def _parse_expression(s: str, estimated: bool) -> Timespan:
+    """Read one qualifier-free expression as a range or as a single date.
+
+    Separators are tried in this order: en dash, plain year range, hyphen, and
+    slash. A slash is not a separator in DD/MM/YYYY. Text with no separator is
+    a single expression that covers its full precision.
+    """
+    # En dash — always a range separator
+    m = re.search(r"\s*–\s*", s)
+    if m:
+        return _try_range(s[: m.start()], s[m.end() :], estimated)
+
+    year_range = _parse_year_range(s, estimated)
+    if year_range is not None:
+        return year_range
+
+    # Hyphen — separator only if followed by space or letter (protects ISO dates)
+    m = re.search(r"-\s+|-(?=[A-Za-zÄÖÜäöü])", s)
+    if m:
+        return _try_range(s[: m.start()], s[m.end() :], estimated)
+
+    # Slash — range separator (1932/Januar 1933), but not in DD/MM/YYYY
+    if not re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}\*?", s):
+        slash_sep = re.split(r"\s*/\s*", s, maxsplit=1)
+        if len(slash_sep) == 2:
+            return _try_range(slash_sep[0], slash_sep[1], estimated)
+
+    # Single value — a single expression, not a range of two dates
+    single = _parse_ende(s) or _parse_partial_date_range(s)
+    if single:
+        return Timespan(
+            single[0], single[1], is_point=True, certainty=_certainty(estimated, s)
+        )
+    return Timespan()
 
 
 def parse_timespan(raw: Any) -> Timespan:
@@ -367,21 +574,7 @@ def parse_timespan(raw: Any) -> Timespan:
     if not raw:
         return Timespan()
 
-    s = str(raw).strip().strip('"').strip()
-
-    # Excel may expose integer years as floats, and some chronotopi sheets use
-    # a year-first dotted date format alongside the usual German day-first one.
-    if re.fullmatch(r"\d{4}\.0", s):
-        s = s[:-2]
-    year_first_dotted = re.fullmatch(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", s)
-    if year_first_dotted:
-        year, month, day = year_first_dotted.groups()
-        s = f"{year}-{int(month):02d}-{int(day):02d}"
-
-    # A few source labels omit the space after the day dot (for example,
-    # ``03.Juli 1880``); normalize that spelling before parsing German dates.
-    s = re.sub(r"(?<=\d)\.(?=[A-Za-zÄÖÜäöü])", ". ", s)
-
+    s = _normalize_raw_text(raw)
     if not s or s in ("-", "?"):
         return Timespan()
 
@@ -389,116 +582,9 @@ def parse_timespan(raw: Any) -> Timespan:
     if s.lower() in NAMED_PERIODS:
         return NAMED_PERIODS[s.lower()]
 
-    # Detect qualifier-based vagueness
-    qualifiers = r"^(ca\.\s*|ab\s+|vor\s+|nach\s+dem\s+|nach\s+|bis\s+|während\s+des\s+\w+\s*)"
-    estimated = bool(re.match(qualifiers, s, re.IGNORECASE))
-    s_clean = re.sub(qualifiers, "", s, flags=re.IGNORECASE).strip()
-
-    # Strip trailing annotations like "(ca. 2 Monate)"
-    s_clean = re.sub(r"\(.*?\)", "", s_clean).strip()
-
-    def _certainty(*parts: str) -> str | None:
-        """Return ``"estimated"`` when a span is imprecise, otherwise None.
-
-        ``try_range`` and the other branches of ``parse_timespan`` call this to
-        set the certainty of each result. A qualifier from the enclosing call
-        makes the span estimated. Otherwise any part (one side of a range, or the
-        single expression) that ``_is_estimated_expr`` accepts, or that starts
-        with ``Ende YYYY``, does. So a year-only or qualified date is marked
-        ``"estimated"`` rather than left as None.
-        """
-        if estimated:
-            return "estimated"
-        for p in parts:
-            if _is_estimated_expr(p) or re.match(r"(?i)ende\s+\d{4}", p.strip()):
-                return "estimated"
-        return None
-
-    # "Ende YYYY" → last day of that year
-    def parse_ende(part: str) -> tuple[date, date] | None:
-        """Map an ``Ende YYYY`` expression to 31 December of that year.
-
-        ``try_range`` and the single-value branch call this before
-        ``_parse_partial_date_range``. ``Ende 1942`` means "at the end of 1942",
-        so the point is 31 December 1942 rather than the whole year. Returns None
-        for other text, so the caller can fall back to that function.
-        """
-        m = re.fullmatch(r"ende\s+(\d{4})", part.strip(), re.IGNORECASE)
-        if m:
-            d = date(int(m.group(1)), 12, 31)
-            return d, d
-        return None
-
-    def try_range(left: str, right: str) -> Timespan:
-        """Build a range from the expressions on either side of a separator.
-
-        ``parse_timespan`` calls this for each en dash, hyphen, or slash
-        separator. The start comes from the left expression and the end from the
-        right one, each at its full precision. When only the left side parses,
-        the span covers that side alone. When the left side does not parse, the
-        result is empty even when the right side does, so that end date is
-        discarded.
-        """
-        start_range = parse_ende(left) or _parse_partial_date_range(left)
-        end_range = parse_ende(right) or _parse_partial_date_range(right)
-        cert = _certainty(left, right)
-        if start_range and end_range:
-            return Timespan(start_range[0], end_range[1], is_point=False, certainty=cert)
-        if start_range:
-            return Timespan(start_range[0], start_range[1], is_point=False, certainty=cert)
-        return Timespan()
-
-    # En dash — always a range separator
-    m = re.search(r"\s*–\s*", s_clean)
-    if m:
-        return try_range(s_clean[: m.start()], s_clean[m.end() :])
-
-    # YYYY-YYYY (plain year range like 1928-1932)
-    m = re.fullmatch(r"(\d{4})-(\d{4})", s_clean)
-    if m:
-        cert = _certainty(m.group(1), m.group(2))
-        return Timespan(date(int(m.group(1)), 1, 1), date(int(m.group(2)), 12, 31), is_point=False, certainty=cert)
-
-    # YYYY-YY (short end year like 1936-38 → 1936-1938)
-    m = re.fullmatch(r"(\d{4})-(\d{2})", s_clean)
-    if m:
-        century = m.group(1)[:2]
-        end_year = int(century + m.group(2))
-        return Timespan(
-            date(int(m.group(1)), 1, 1),
-            date(end_year, 12, 31),
-            is_point=False,
-            certainty=_certainty(m.group(1), m.group(2)),
-        )
-
-    # YYYY-YYY? (fuzzy short end year like 1938-194? → 1938 to 1940–1949)
-    m = re.fullmatch(r"(\d{4})-(\d{3})\?", s_clean)
-    if m:
-        end_decade = int(m.group(2) + "0")
-        return Timespan(
-            date(int(m.group(1)), 1, 1), date(end_decade + 9, 12, 31), is_point=False, certainty="estimated"
-        )
-
-    # Hyphen — separator only if followed by space or letter (protects ISO dates)
-    m = re.search(r"-\s+|-(?=[A-Za-zÄÖÜäöü])", s_clean)
-    if m:
-        return try_range(s_clean[: m.start()], s_clean[m.end() :])
-
-    # Slash — range separator (1932/Januar 1933), but not in DD/MM/YYYY
-    if not re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}\*?", s_clean):
-        slash_sep = re.split(r"\s*/\s*", s_clean, maxsplit=1)
-        if len(slash_sep) == 2:
-            result = try_range(slash_sep[0], slash_sep[1])
-            if result:
-                return result
-
-    # Single value — a single expression, not a range of two dates
-    single = parse_ende(s_clean) or _parse_partial_date_range(s_clean)
-    if single:
-        cert = _certainty(s_clean)
-        return Timespan(single[0], single[1], is_point=True, certainty=cert)
-
-    return Timespan()
+    # Detect qualifier-based vagueness, then read the rest as a range or a single date
+    estimated, s_clean = _split_qualifiers(s)
+    return _parse_expression(s_clean, estimated)
 
 
 def parse_date(raw: Any) -> str | None:

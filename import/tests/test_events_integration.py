@@ -32,7 +32,10 @@ def _server_available():
         return False
 
 
-pytestmark = pytest.mark.skipif(not _server_available(), reason=f"MMT server not reachable at {api_client.LOGIN_URL}")
+pytestmark = pytest.mark.skipif(
+    not _server_available(),
+    reason=f"MMT server not reachable at {api_client.LOGIN_URL}",
+)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -91,7 +94,9 @@ class TestCreateEventFromRowIntegration:
         assert fetched["timespan"] is not None
         assert fetched["end_location"] is not None
         assert fetched["persons"], "protagonist should be linked as a Person"
-        assert fetched["concepts"], "event_type/place_category should be linked as Concepts"
+        assert fetched["concepts"], (
+            "event_type/place_category should be linked as Concepts"
+        )
         assert fetched["urls"], "external_links should be linked as URLs"
 
         timespan = api_client.api_get(f"timespans/{fetched['timespan']}")
@@ -111,7 +116,10 @@ class TestCreateEventFromRowIntegration:
         # (Concepts are deliberately excluded, see module docstring.)
         cleanup.append(("timespans", fetched["timespan"]))
         cleanup.append(("locations", fetched["end_location"]))
-        if fetched["start_location"] and fetched["start_location"] != fetched["end_location"]:
+        if (
+            fetched["start_location"]
+            and fetched["start_location"] != fetched["end_location"]
+        ):
             cleanup.append(("locations", fetched["start_location"]))
         for pid in fetched["persons"]:
             cleanup.append(("persons", pid))
@@ -158,7 +166,9 @@ class TestCreateEventFromRowIntegration:
             "place_category": "alte_heimat",
         }
 
-        event_id = events.create_event_from_row(row, unique("IT Person"), start_location=start_place)
+        event_id = events.create_event_from_row(
+            row, unique("IT Person"), start_location=start_place
+        )
         assert event_id is not None
         cleanup.append(("events", event_id))
 
@@ -240,5 +250,7 @@ class TestDatabaseConsistency:
 
         all_events = api_client.api_get("events")
         matches = [e for e in all_events if e["description"] == label]
-        assert len(matches) == 1, "event should appear exactly once in the list endpoint"
+        assert len(matches) == 1, (
+            "event should appear exactly once in the list endpoint"
+        )
         assert matches[0]["id"] == event_id

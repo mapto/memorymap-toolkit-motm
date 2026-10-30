@@ -16,6 +16,61 @@ import regex as re
 from locations.synonyms import taxonomy_alias, taxonomy_reviewed_unmapped
 
 
+def _candidate_labels(cleaned):
+    """Return the lookup labels for ``cleaned``, in order.
+
+    The reviewed alias of ``cleaned`` comes first, then ``cleaned`` itself. Each one is followed by
+    its variants with parenthetical qualifiers removed in turn. Duplicates are dropped.
+    """
+    candidates = []
+    for seed in (taxonomy_alias(cleaned), cleaned):
+        candidate = seed
+        while candidate:
+            if candidate not in candidates:
+                candidates.append(candidate)
+            if not re.search(r"\([^()]*\)", candidate):
+                break
+            candidate = re.sub(r"\s*\([^()]*\)", "", candidate).strip()
+    return candidates
+
+
+def _find_by_key(candidates, locations_db):
+    """Return ``(candidate, record)`` for the first candidate whose normalized key is in ``locations_db``."""
+    for candidate in candidates:
+        key = normalize_location(candidate)
+        if key in locations_db:
+            return candidate, locations_db[key]
+    return None
+
+
+def _find_by_alias(candidates, locations_db):
+    """Return the name of the first record whose name or reviewed alias shares a key with a candidate."""
+    candidate_keys = {normalize_location(candidate) for candidate in candidates}
+    for record in locations_db.values():
+        name = str(record.get("name", "")).strip()
+        if not name:
+            continue
+        record_keys = {
+            normalize_location(name),
+            normalize_location(taxonomy_alias(name)),
+        }
+        if candidate_keys & record_keys:
+            return name
+    return None
+
+
+def _token_matches(cleaned, locations_db):
+    """Return ``(word_count, name)`` for each record whose words all appear in ``cleaned``."""
+    source_tokens = set(normalize_location(cleaned).split())
+    matching = []
+    for record in locations_db.values():
+        name = record.get("name", "")
+        tokens = set(normalize_location(name).split())
+        if tokens and tokens <= source_tokens:
+            matching.append((len(tokens), name))
+    return matching
+
+
 def canonical_location_name(value, locations_db=None):
     """Map a source location spelling to one workbook entity when possible.
 
@@ -34,37 +89,15 @@ def canonical_location_name(value, locations_db=None):
     if locations_db is None:
         return cleaned
 
-    candidates = []
-    for seed in (taxonomy_alias(cleaned), cleaned):
-        candidate = seed
-        while candidate:
-            if candidate not in candidates:
-                candidates.append(candidate)
-            if not re.search(r"\([^()]*\)", candidate):
-                break
-            candidate = re.sub(r"\s*\([^()]*\)", "", candidate).strip()
-
-    for candidate in candidates:
-        key = normalize_location(candidate)
-        if key in locations_db:
-            return locations_db[key].get("name", candidate)
-
-    candidate_keys = {normalize_location(candidate) for candidate in candidates}
-    for record in locations_db.values():
-        name = str(record.get("name", "")).strip()
-        if not name:
-            continue
-        record_keys = {normalize_location(name), normalize_location(taxonomy_alias(name))}
-        if candidate_keys & record_keys:
-            return name
-
-    source_tokens = set(normalize_location(cleaned).split())
-    matching = []
-    for record in locations_db.values():
-        name = record.get("name", "")
-        tokens = set(normalize_location(name).split())
-        if tokens and tokens <= source_tokens:
-            matching.append((len(tokens), name))
+    candidates = _candidate_labels(cleaned)
+    key_hit = _find_by_key(candidates, locations_db)
+    if key_hit is not None:
+        candidate, record = key_hit
+        return record.get("name", candidate)
+    alias_name = _find_by_alias(candidates, locations_db)
+    if alias_name is not None:
+        return alias_name
+    matching = _token_matches(cleaned, locations_db)
     if matching:
         return max(matching)[1]
     return cleaned

@@ -76,6 +76,73 @@ def extract_geonames_id(value) -> str | None:
     return match.group(1) if match else None
 
 
+def _has_source_identifier(entry: dict) -> bool:
+    """Return True when ``entry`` has a GeoNames or Wikidata ID or URL."""
+    return any(
+        not is_empty(entry.get(field))
+        for field in ("geonames_id", "wikidata_id", "geonames_url", "wikidata_url")
+    )
+
+
+def _coordinates_from_url(
+    entry: dict, url_key: str, resolver
+) -> tuple[float, float] | None:
+    """Try ``resolver`` on ``entry[url_key]``. Store and return the pair when it yields one.
+
+    A failed or empty lookup is logged and returns None, so the caller moves on to the next source.
+    """
+    url = entry.get(url_key)
+    if not url:
+        return None
+    try:
+        found = resolver(url)
+    except requests.RequestException as exc:
+        logger.warning(
+            "Coordinate lookup failed for %s via %s (%s): %s",
+            entry.get("name", "<unnamed location>"),
+            url_key,
+            url,
+            exc,
+        )
+        return None
+    except Exception:
+        logger.exception(
+            "Unexpected coordinate lookup failure for %s via %s (%s)",
+            entry.get("name", "<unnamed location>"),
+            url_key,
+            url,
+        )
+        return None
+    if found is None:
+        logger.warning(
+            "No coordinates returned for %s via %s (%s)",
+            entry.get("name", "<unnamed location>"),
+            url_key,
+            url,
+        )
+        return None
+    coordinates = _coordinate_pair({"lat": found.get("lat"), "long": found.get("long")})
+    if coordinates is not None:
+        entry["lat"], entry["long"] = coordinates
+    return coordinates
+
+
+def _coordinates_from_name(entry: dict) -> tuple[float, float] | None:
+    """Ask the local geocoder for the entry's name. Store and return the pair when it yields one."""
+    name = str(entry["name"]).strip()
+    try:
+        coordinates = query_geocoder(name)
+    except Exception:
+        logger.exception("Name geocoder failed for %s", name)
+        coordinates = None
+    pair = _coordinate_pair(coordinates) if coordinates is not None else None
+    if pair is None:
+        logger.warning("Name geocoder returned no usable coordinates for %s", name)
+        return None
+    entry["lat"], entry["long"] = pair
+    return pair
+
+
 def resolve_location_coordinates(entry: dict) -> tuple[float, float] | None:
     """Resolve coordinates table-first, then from source IDs, then by name.
 
@@ -99,56 +166,18 @@ def resolve_location_coordinates(entry: dict) -> tuple[float, float] | None:
         ("geonames_url", extract_geonames_coordinates),
         ("wikidata_url", extract_wikidata_coordinates),
     ):
-        url = entry.get(url_key)
-        if not url:
-            continue
-        try:
-            coordinates = resolver(url)
-        except requests.RequestException as exc:
-            logger.warning(
-                "Coordinate lookup failed for %s via %s (%s): %s",
-                entry.get("name", "<unnamed location>"),
-                url_key,
-                url,
-                exc,
-            )
-            continue
-        except Exception:
-            logger.exception(
-                "Unexpected coordinate lookup failure for %s via %s (%s)",
-                entry.get("name", "<unnamed location>"),
-                url_key,
-                url,
-            )
-            continue
-        if coordinates is None:
-            logger.warning(
-                "No coordinates returned for %s via %s (%s)", entry.get("name", "<unnamed location>"), url_key, url
-            )
-            continue
-        coordinates = _coordinate_pair({"lat": coordinates.get("lat"), "long": coordinates.get("long")})
+        coordinates = _coordinates_from_url(entry, url_key, resolver)
         if coordinates is not None:
-            entry["lat"], entry["long"] = coordinates
             return coordinates
 
-    has_source_id = any(
-        not is_empty(entry.get(field)) for field in ("geonames_id", "wikidata_id", "geonames_url", "wikidata_url")
-    )
-    if not has_source_id and not is_empty(entry.get("name")):
-        name = str(entry["name"]).strip()
-        try:
-            coordinates = query_geocoder(name)
-        except Exception:
-            logger.exception("Name geocoder failed for %s", name)
-            coordinates = None
+    if not _has_source_identifier(entry) and not is_empty(entry.get("name")):
+        coordinates = _coordinates_from_name(entry)
         if coordinates is not None:
-            coordinates = _coordinate_pair(coordinates)
-            if coordinates is not None:
-                entry["lat"], entry["long"] = coordinates
-                return coordinates
-        logger.warning("Name geocoder returned no usable coordinates for %s", name)
+            return coordinates
 
-    logger.warning("No usable coordinate source for %s", entry.get("name", "<unnamed location>"))
+    logger.warning(
+        "No usable coordinate source for %s", entry.get("name", "<unnamed location>")
+    )
     return None
 
 
@@ -174,7 +203,9 @@ def extract_geonames_coordinates(url: str) -> dict | None:
         try:
             return {"lat": float(map_match.group(1)), "long": float(map_match.group(2))}
         except ValueError as exc:
-            logger.warning("Invalid coordinates embedded in GeoNames URL %s: %s", url, exc)
+            logger.warning(
+                "Invalid coordinates embedded in GeoNames URL %s: %s", url, exc
+            )
             return None
 
     # Entity URL with numeric ID
@@ -198,10 +229,14 @@ def extract_geonames_coordinates(url: str) -> dict | None:
         if _coordinate_pair(coordinates) is not None:
             return coordinates
     except (KeyError, TypeError, ValueError, requests.RequestException) as exc:
-        logger.warning("GeoNames API lookup failed for %s (%s): %s", url, geoname_id, exc)
+        logger.warning(
+            "GeoNames API lookup failed for %s (%s): %s", url, geoname_id, exc
+        )
 
     try:
-        response = requests.get(url, headers={"User-Agent": "coord-extractor/1.0"}, timeout=10)
+        response = requests.get(
+            url, headers={"User-Agent": "coord-extractor/1.0"}, timeout=10
+        )
         response.raise_for_status()
         match = re.search(
             r'"@type"\s*:\s*"GeoCoordinates".*?'
@@ -238,7 +273,12 @@ def extract_wikidata_coordinates(url: str) -> dict | None:
 
     response = requests.get(
         "https://www.wikidata.org/w/api.php",
-        params={"action": "wbgetentities", "ids": qid, "props": "claims", "format": "json"},
+        params={
+            "action": "wbgetentities",
+            "ids": qid,
+            "props": "claims",
+            "format": "json",
+        },
         headers={"User-Agent": "coord-extractor/1.0"},
         timeout=10,
     )

@@ -21,9 +21,15 @@ from pathlib import Path
 from types import MappingProxyType
 
 from person_taxonomy.keys import _clean_name, person_taxonomy_key
-from person_taxonomy.model import PersonName, PersonTaxonomyError, PersonTaxonomySynonyms
+from person_taxonomy.model import (
+    PersonName,
+    PersonTaxonomyError,
+    PersonTaxonomySynonyms,
+)
 
-PERSON_TAXONOMY_SYNONYMS_PATH = Path(__file__).resolve().parents[2] / "data" / "person_taxonomy_synonyms.json"
+PERSON_TAXONOMY_SYNONYMS_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "person_taxonomy_synonyms.json"
+)
 
 
 @lru_cache(maxsize=8)
@@ -47,14 +53,21 @@ def _read_person_taxonomy_synonyms(path: str) -> PersonTaxonomySynonyms:
         source_key = person_taxonomy_key(source)
         target_label = _clean_name(target)
         if not source_key or not target_label:
-            raise PersonTaxonomyError(f"Person synonym entries need non-empty source and target: {source!r}")
+            raise PersonTaxonomyError(
+                f"Person synonym entries need non-empty source and target: {source!r}"
+            )
         previous = aliases.get(source_key)
-        if previous and person_taxonomy_key(previous) != person_taxonomy_key(target_label):
-            raise PersonTaxonomyError(f"Conflicting person aliases for {source!r}: {previous!r} and {target_label!r}")
+        if previous and person_taxonomy_key(previous) != person_taxonomy_key(
+            target_label
+        ):
+            raise PersonTaxonomyError(
+                f"Conflicting person aliases for {source!r}: {previous!r} and {target_label!r}"
+            )
         aliases[source_key] = target_label
 
     metadata_by_chronotopi = {
-        Path(source).name: Path(metadata).name for source, metadata in data.get("metadata_by_chronotopi", {}).items()
+        Path(source).name: Path(metadata).name
+        for source, metadata in data.get("metadata_by_chronotopi", {}).items()
     }
     metadata_relatives: dict[str, dict[str, PersonName]] = {}
     for workbook, links in data.get("metadata_relatives", {}).items():
@@ -72,7 +85,10 @@ def _read_person_taxonomy_synonyms(path: str) -> PersonTaxonomySynonyms:
         aliases=MappingProxyType(aliases),
         metadata_by_chronotopi=MappingProxyType(metadata_by_chronotopi),
         metadata_relatives=MappingProxyType(
-            {workbook: MappingProxyType(names) for workbook, names in metadata_relatives.items()}
+            {
+                workbook: MappingProxyType(names)
+                for workbook, names in metadata_relatives.items()
+            }
         ),
     )
 

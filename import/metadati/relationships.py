@@ -88,7 +88,9 @@ def get_or_create_relationship_type(label):
         _relationship_type_cache[mapped] = match["id"]
         return match["id"]
 
-    created = api_post("relationship-types", {"name": mapped, "original_label": label.strip()})
+    created = api_post(
+        "relationship-types", {"name": mapped, "original_label": label.strip()}
+    )
     _relationship_type_cache[mapped] = created["id"]
     return created["id"]
 
@@ -105,10 +107,14 @@ def _is_unnamed_relative(person, family_name):
     if not is_placeholder_name(person.get("given_name")):
         return False
     stored_family = person.get("family_name")
-    return is_placeholder_name(stored_family) or (str(stored_family).strip().casefold() == family_name.casefold())
+    return is_placeholder_name(stored_family) or (
+        str(stored_family).strip().casefold() == family_name.casefold()
+    )
 
 
-def _merge_unnamed_relatives(main_person_id, rel_type_id, canonical_id, given_name, family_name):
+def _merge_unnamed_relatives(
+    main_person_id, rel_type_id, canonical_id, given_name, family_name
+):
     """Merge placeholder duplicates of a linked relative into the canonical person.
 
     Called by ``create_relationship`` only after a reviewed link was found. The
@@ -131,32 +137,30 @@ def _merge_unnamed_relatives(main_person_id, rel_type_id, canonical_id, given_na
         ):
             continue
         candidate = api_get(f"persons/{relationship['person_to']}")
-        if candidate.get("identifier") or not _is_unnamed_relative(candidate, family_name):
+        if candidate.get("identifier") or not _is_unnamed_relative(
+            candidate, family_name
+        ):
             continue
         duplicate_ids.append(candidate["id"])
     if not duplicate_ids:
         return
     for duplicate_id in duplicate_ids:
-        api_patch("persons", duplicate_id, {"given_name": given_name, "family_name": family_name})
+        api_patch(
+            "persons",
+            duplicate_id,
+            {"given_name": given_name, "family_name": family_name},
+        )
     api_post(f"persons/{canonical_id}/merge", {"duplicate_ids": duplicate_ids})
 
 
-def create_relationship(main_person_id, data, fallback_family_name, source_workbook=None):
-    """Create or reuse the Relationship from the main Person to one relative.
+def _relative_names(data, fallback_family_name, source_workbook):
+    """Return the names for one relative row, and the reviewed link when one applies.
 
-    ``data`` is one row of the family table, and ``fallback_family_name`` is the
-    main Person's family name, used when the row has none. A placeholder name is
+    Returns ``(given_name, family_name, linked_name)``. The family name falls back
+    to ``fallback_family_name`` when the row has none. A placeholder given name is
     replaced by the reviewed Personae person for ``source_workbook`` and the row's
-    relation label, when such a link exists, and that person's placeholder
-    duplicates are then merged into it. The notes column becomes the description.
-    An existing Relationship between the same two people with the same type is
-    reused. Returns the Relationship ID, or None when the row has no relation or
-    the relative or type cannot be resolved. Side effects: API GET and POST calls,
-    plus the merge described above.
+    relation label, when that link exists. ``linked_name`` is None otherwise.
     """
-    if is_empty(data.get("relation")):
-        return None
-
     given_name = data.get("given_name")
     family_name = data.get("family_name")
     if is_empty(family_name):
@@ -168,31 +172,20 @@ def create_relationship(main_person_id, data, fallback_family_name, source_workb
     if linked_name is not None:
         given_name = linked_name.given_name
         family_name = linked_name.family_name
+    return given_name, family_name, linked_name
 
-    related_id = get_or_create_person(
-        {
-            "given_name": given_name,
-            "family_name": family_name,
-            "birth_date": data.get("birth_date"),
-            "death_date": data.get("death_date"),
-        }
-    )
-    if not related_id:
-        return None
 
-    rel_type_id = get_or_create_relationship_type(data.get("relation"))
-    if not rel_type_id:
-        return None
+def _get_or_create_relationship(main_person_id, related_id, rel_type_id, data):
+    """Return the ID of the Relationship between two People, creating it when missing.
 
-    if linked_name:
-        _merge_unnamed_relatives(main_person_id, rel_type_id, related_id, given_name, family_name)
-
-    # Check local cache first
+    The local cache is checked first, then the existing relationships through the
+    API. A new Relationship takes the row's ``notes`` as its description. Found and
+    created IDs are both stored in ``_relationship_cache``.
+    """
     cache_key = (main_person_id, related_id, rel_type_id)
     if cache_key in _relationship_cache:
         return _relationship_cache[cache_key]
 
-    # Check for existing relationship via API
     existing = api_get("relationships")
     for r in existing:
         if (
@@ -214,3 +207,47 @@ def create_relationship(main_person_id, data, fallback_family_name, source_workb
     )
     _relationship_cache[cache_key] = created["id"]
     return created["id"]
+
+
+def create_relationship(
+    main_person_id, data, fallback_family_name, source_workbook=None
+):
+    """Create or reuse the Relationship from the main Person to one relative.
+
+    ``data`` is one row of the family table, and ``fallback_family_name`` is the
+    main Person's family name, used when the row has none. A placeholder name is
+    replaced by the reviewed Personae person for ``source_workbook`` and the row's
+    relation label, when such a link exists, and that person's placeholder
+    duplicates are then merged into it. The notes column becomes the description.
+    An existing Relationship between the same two people with the same type is
+    reused. Returns the Relationship ID, or None when the row has no relation or
+    the relative or type cannot be resolved. Side effects: API GET and POST calls,
+    plus the merge described above.
+    """
+    if is_empty(data.get("relation")):
+        return None
+
+    given_name, family_name, linked_name = _relative_names(
+        data, fallback_family_name, source_workbook
+    )
+    related_id = get_or_create_person(
+        {
+            "given_name": given_name,
+            "family_name": family_name,
+            "birth_date": data.get("birth_date"),
+            "death_date": data.get("death_date"),
+        }
+    )
+    if not related_id:
+        return None
+
+    rel_type_id = get_or_create_relationship_type(data.get("relation"))
+    if not rel_type_id:
+        return None
+
+    if linked_name:
+        _merge_unnamed_relatives(
+            main_person_id, rel_type_id, related_id, given_name, family_name
+        )
+
+    return _get_or_create_relationship(main_person_id, related_id, rel_type_id, data)

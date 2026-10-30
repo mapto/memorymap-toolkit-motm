@@ -81,7 +81,9 @@ def get_or_create_location(bp):
     if _location_workbook_cache is None:
         _location_workbook_cache = load_locations_db(enrich_coordinates=False)
     loc_id = get_or_create_location_point(
-        bp["name"], wikidata_qid=bp.get("wikidata_id"), locations_db=_location_workbook_cache
+        bp["name"],
+        wikidata_qid=bp.get("wikidata_id"),
+        locations_db=_location_workbook_cache,
     )
     if loc_id is None:
         return None

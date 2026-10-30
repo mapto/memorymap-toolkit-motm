@@ -24,10 +24,14 @@ HEADERS = [
 
 
 def test_prepare_location_metadata_uses_custom_normalizer(monkeypatch):
-    monkeypatch.setattr(entities, "resolve_location_coordinates", lambda entry: (50.0, 8.0))
+    monkeypatch.setattr(
+        entities, "resolve_location_coordinates", lambda entry: (50.0, 8.0)
+    )
 
     metadata = locations._prepare_location_metadata(
-        "A Place", locations_db={"custom-key": {"lat": None, "long": None}}, normalize_fn=lambda value: "custom-key"
+        "A Place",
+        locations_db={"custom-key": {"lat": None, "long": None}},
+        normalize_fn=lambda value: "custom-key",
     )
 
     assert metadata["key"] == "custom-key"
@@ -35,14 +39,23 @@ def test_prepare_location_metadata_uses_custom_normalizer(monkeypatch):
 
 
 def test_canonical_location_name_maps_variants_to_workbook_entity():
-    workbook = {"koblenz": {"name": "Koblenz"}, "grosen linden": {"name": "Großen-Linden"}}
+    workbook = {
+        "koblenz": {"name": "Koblenz"},
+        "grosen linden": {"name": "Großen-Linden"},
+    }
 
-    assert locations.canonical_location_name("Koblenz (Bundesarchiv)", workbook) == "Koblenz"
-    assert locations.canonical_location_name("Großen-Linden", workbook) == "Großen-Linden"
+    assert (
+        locations.canonical_location_name("Koblenz (Bundesarchiv)", workbook)
+        == "Koblenz"
+    )
+    assert (
+        locations.canonical_location_name("Großen-Linden", workbook) == "Großen-Linden"
+    )
     assert locations.canonical_location_name("?", workbook) is None
     assert (
         locations.canonical_location_name(
-            "Association of Israelis of Central European Origin (AICEO) (irgun-jeckes.org/familie-alsberg/)", workbook
+            "Association of Israelis of Central European Origin (AICEO) (irgun-jeckes.org/familie-alsberg/)",
+            workbook,
         )
         is None
     )
@@ -50,12 +63,20 @@ def test_canonical_location_name_maps_variants_to_workbook_entity():
 
 def test_canonical_location_name_matches_aliases_to_workbook_rows():
     workbook = {
-        locations.normalize_location("Frankfurt am Main"): {"name": "Frankfurt am Main"},
+        locations.normalize_location("Frankfurt am Main"): {
+            "name": "Frankfurt am Main"
+        },
         locations.normalize_location("Marktplatz 11"): {"name": "Marktplatz 11"},
     }
 
-    assert locations.canonical_location_name("Frankfurt_Main", workbook) == "Frankfurt am Main"
-    assert locations.canonical_location_name("Gießen (Marktplatz 11)", workbook) == "Marktplatz 11"
+    assert (
+        locations.canonical_location_name("Frankfurt_Main", workbook)
+        == "Frankfurt am Main"
+    )
+    assert (
+        locations.canonical_location_name("Gießen (Marktplatz 11)", workbook)
+        == "Marktplatz 11"
+    )
     assert locations.taxonomy_label_key("Frankfurt_Main") == "frankfurt main"
     assert locations.taxonomy_label_key("FRANKFURT-MAIN") == "frankfurt main"
 
@@ -72,7 +93,12 @@ def test_existing_location_updates_include_only_missing_values():
 
 
 def test_new_location_payload_contains_taxonomy_concept():
-    metadata = {"name": "Place", "coordinates": (50.0, 8.0), "wikidata_id": "Q1", "geonames_id": "123"}
+    metadata = {
+        "name": "Place",
+        "coordinates": (50.0, 8.0),
+        "wikidata_id": "Q1",
+        "geonames_id": "123",
+    }
 
     assert locations._new_location_payload(metadata, 10) == {
         "current_name": "Place",
@@ -119,7 +145,9 @@ def test_load_locations_prefers_table_coordinates(tmp_path, monkeypatch):
     )
     locations._locations_db.clear()
     monkeypatch.setattr(
-        db, "resolve_location_coordinates", lambda url: (_ for _ in ()).throw(AssertionError("fallback should not run"))
+        db,
+        "resolve_location_coordinates",
+        lambda url: (_ for _ in ()).throw(AssertionError("fallback should not run")),
     )
 
     database = locations.load_locations_db(path)
@@ -178,7 +206,15 @@ def test_load_locations_collects_every_populated_column_after_geonames(tmp_path)
     workbook = Workbook()
     sheet = workbook.active
     sheet.append(
-        ["location", "lat", "long", "www.geonames.org", "www.wikidata.org", "www.example.org", "archive.example"]
+        [
+            "location",
+            "lat",
+            "long",
+            "www.geonames.org",
+            "www.wikidata.org",
+            "www.example.org",
+            "archive.example",
+        ]
     )
     sheet.append(
         [
@@ -209,7 +245,16 @@ def test_save_locations_preserves_all_extra_url_columns_by_header(tmp_path):
     path = tmp_path / "locations-save-extra-urls.xlsx"
     workbook = Workbook()
     sheet = workbook.active
-    sheet.append(["location", "lat", "long", "www.geonames.org", "www.wikidata.org", "www.example.org"])
+    sheet.append(
+        [
+            "location",
+            "lat",
+            "long",
+            "www.geonames.org",
+            "www.wikidata.org",
+            "www.example.org",
+        ]
+    )
     sheet.append(["Berlin", 52.5, 13.4, "", "", ""])
     workbook.save(path)
 
@@ -225,19 +270,28 @@ def test_save_locations_preserves_all_extra_url_columns_by_header(tmp_path):
 
     saved = load_workbook(path, read_only=True, data_only=True).active
     headers = [cell.value for cell in saved[1]]
-    row = {header: saved.cell(2, index + 1).value for index, header in enumerate(headers)}
+    row = {
+        header: saved.cell(2, index + 1).value for index, header in enumerate(headers)
+    }
     assert row["www.wikidata.org"] == "https://www.wikidata.org/wiki/Q64"
     assert row["www.example.org"] == "https://www.example.org/berlin"
     assert row["archive.example"] == "https://archive.example/item/42"
 
 
 def test_extract_geonames_id_uses_numeric_url_segment():
-    assert locations.extract_geonames_id("https://www.geonames.org/3017382/republic-of-france.html") == "3017382"
+    assert (
+        locations.extract_geonames_id(
+            "https://www.geonames.org/3017382/republic-of-france.html"
+        )
+        == "3017382"
+    )
     assert locations.extract_geonames_id("3017382") == "3017382"
     assert locations.extract_geonames_id("republic-of-france.html") is None
 
 
-def test_cached_coordinates_skip_external_lookup_and_send_numeric_geonames_id(monkeypatch):
+def test_cached_coordinates_skip_external_lookup_and_send_numeric_geonames_id(
+    monkeypatch,
+):
     locations._location_cache.clear()
     locations_db = {
         locations.normalize_location("Frankreich"): {
@@ -245,7 +299,9 @@ def test_cached_coordinates_skip_external_lookup_and_send_numeric_geonames_id(mo
             "lat": 46,
             "long": 2,
             "geonames_id": "republic-of-france.html",
-            "geonames_url": ("https://www.geonames.org/3017382/republic-of-france.html"),
+            "geonames_url": (
+                "https://www.geonames.org/3017382/republic-of-france.html"
+            ),
         }
     }
     posts = []
@@ -256,11 +312,23 @@ def test_cached_coordinates_skip_external_lookup_and_send_numeric_geonames_id(mo
     )
     monkeypatch.setattr("api_client.api_get", lambda endpoint, params=None: [])
     monkeypatch.setattr(
-        "api_client.api_post", lambda endpoint, payload, fail_on_error=True: posts.append(payload) or {"id": 42}
+        "api_client.api_post",
+        lambda endpoint, payload, fail_on_error=True: (
+            posts.append(payload) or {"id": 42}
+        ),
     )
 
-    assert locations.get_or_create_location("Frankreich", locations_db=locations_db) == 42
-    assert posts == [{"current_name": "Frankreich", "latitude": 46.0, "longitude": 2.0, "geonames_id": "3017382"}]
+    assert (
+        locations.get_or_create_location("Frankreich", locations_db=locations_db) == 42
+    )
+    assert posts == [
+        {
+            "current_name": "Frankreich",
+            "latitude": 46.0,
+            "longitude": 2.0,
+            "geonames_id": "3017382",
+        }
+    ]
 
 
 def test_geonames_coordinates_fall_back_to_public_page(monkeypatch):
@@ -282,15 +350,19 @@ def test_geonames_coordinates_fall_back_to_public_page(monkeypatch):
         calls.append(url)
         if "api.geonames.org" in url:
             return Response(error=requests.RequestException("unauthorized"))
-        return Response(text='{"@type":"GeoCoordinates","latitude":52.52437,"longitude":13.41053}')
+        return Response(
+            text='{"@type":"GeoCoordinates","latitude":52.52437,"longitude":13.41053}'
+        )
 
     monkeypatch.setattr(requests, "get", fake_get)
 
-    assert locations.extract_geonames_coordinates("https://www.geonames.org/2950159/berlin.html") == {
-        "lat": 52.52437,
-        "long": 13.41053,
-    }
-    assert calls == ["https://api.geonames.org/getJSON", "https://www.geonames.org/2950159/berlin.html"]
+    assert locations.extract_geonames_coordinates(
+        "https://www.geonames.org/2950159/berlin.html"
+    ) == {"lat": 52.52437, "long": 13.41053}
+    assert calls == [
+        "https://api.geonames.org/getJSON",
+        "https://www.geonames.org/2950159/berlin.html",
+    ]
 
 
 def test_query_geocoder_parses_whereami_coordinate_response(monkeypatch):
@@ -344,7 +416,9 @@ def test_load_locations_falls_back_to_geonames_and_persists(tmp_path, monkeypatc
     assert read_coordinates(path) == (50.59, 8.67)
 
 
-def test_load_locations_falls_back_to_wikidata_when_geonames_fails(tmp_path, monkeypatch):
+def test_load_locations_falls_back_to_wikidata_when_geonames_fails(
+    tmp_path, monkeypatch
+):
     path = tmp_path / "locations.xlsx"
     write_locations(
         path,
@@ -363,9 +437,15 @@ def test_load_locations_falls_back_to_wikidata_when_geonames_fails(tmp_path, mon
     locations._locations_db.clear()
     calls = []
 
-    monkeypatch.setattr(geo, "extract_geonames_coordinates", lambda url: calls.append("geonames") or None)
     monkeypatch.setattr(
-        geo, "extract_wikidata_coordinates", lambda url: calls.append("wikidata") or {"lat": 32.45, "long": 35.51}
+        geo,
+        "extract_geonames_coordinates",
+        lambda url: calls.append("geonames") or None,
+    )
+    monkeypatch.setattr(
+        geo,
+        "extract_wikidata_coordinates",
+        lambda url: calls.append("wikidata") or {"lat": 32.45, "long": 35.51},
     )
 
     database = locations.load_locations_db(path)
@@ -377,12 +457,18 @@ def test_load_locations_falls_back_to_wikidata_when_geonames_fails(tmp_path, mon
 
 
 def test_resolve_location_uses_name_geocoder_without_source_ids(monkeypatch):
-    monkeypatch.setattr(geo, "query_geocoder", lambda name: {"lat": 50.59, "long": 8.67})
     monkeypatch.setattr(
-        geo, "extract_geonames_coordinates", lambda url: (_ for _ in ()).throw(AssertionError("no source ID fallback"))
+        geo, "query_geocoder", lambda name: {"lat": 50.59, "long": 8.67}
     )
     monkeypatch.setattr(
-        geo, "extract_wikidata_coordinates", lambda url: (_ for _ in ()).throw(AssertionError("no source ID fallback"))
+        geo,
+        "extract_geonames_coordinates",
+        lambda url: (_ for _ in ()).throw(AssertionError("no source ID fallback")),
+    )
+    monkeypatch.setattr(
+        geo,
+        "extract_wikidata_coordinates",
+        lambda url: (_ for _ in ()).throw(AssertionError("no source ID fallback")),
     )
 
     entry = {"name": "Gießen"}
@@ -394,7 +480,11 @@ def test_resolve_location_does_not_name_geocode_when_source_id_exists(monkeypatc
     called = []
     monkeypatch.setattr(geo, "extract_geonames_coordinates", lambda url: None)
     monkeypatch.setattr(geo, "extract_wikidata_coordinates", lambda url: None)
-    monkeypatch.setattr(geo, "query_geocoder", lambda name: called.append(name) or {"lat": 50.59, "long": 8.67})
+    monkeypatch.setattr(
+        geo,
+        "query_geocoder",
+        lambda name: called.append(name) or {"lat": 50.59, "long": 8.67},
+    )
 
     entry = {
         "name": "Gießen",
@@ -411,15 +501,21 @@ def test_resolve_location_logs_failed_name_geocoder(monkeypatch, caplog):
     with caplog.at_level("WARNING", logger="locations"):
         assert locations.resolve_location_coordinates({"name": "Unknown place"}) is None
 
-    assert "Name geocoder returned no usable coordinates for Unknown place" in caplog.text
+    assert (
+        "Name geocoder returned no usable coordinates for Unknown place" in caplog.text
+    )
 
 
-def test_coordinate_lookup_logs_failure_and_continues_to_next_source(monkeypatch, caplog):
+def test_coordinate_lookup_logs_failure_and_continues_to_next_source(
+    monkeypatch, caplog
+):
     def failed_geonames(url):
         raise requests.RequestException("GeoNames unavailable")
 
     monkeypatch.setattr(geo, "extract_geonames_coordinates", failed_geonames)
-    monkeypatch.setattr(geo, "extract_wikidata_coordinates", lambda url: {"lat": 32.45, "long": 35.51})
+    monkeypatch.setattr(
+        geo, "extract_wikidata_coordinates", lambda url: {"lat": 32.45, "long": 35.51}
+    )
 
     with caplog.at_level("WARNING", logger="locations"):
         coordinates = locations.resolve_location_coordinates(
@@ -438,7 +534,9 @@ def test_location_api_failure_is_logged_and_returns_none(monkeypatch, caplog):
     locations._location_cache.clear()
     monkeypatch.setattr(
         "api_client.api_get",
-        lambda endpoint, params=None: (_ for _ in ()).throw(requests.RequestException("API unavailable")),
+        lambda endpoint, params=None: (_ for _ in ()).throw(
+            requests.RequestException("API unavailable")
+        ),
     )
 
     with caplog.at_level("ERROR", logger="locations"):
@@ -448,7 +546,9 @@ def test_location_api_failure_is_logged_and_returns_none(monkeypatch, caplog):
     assert "Location API lookup failed for Unavailable place" in caplog.text
 
 
-def test_get_or_create_location_uses_normalized_db_key_and_repairs_existing_api_location(monkeypatch):
+def test_get_or_create_location_uses_normalized_db_key_and_repairs_existing_api_location(
+    monkeypatch,
+):
     locations._location_cache.clear()
     key = locations.normalize_location("Kibbuz Ein HaNetziv")
     locations_db = {
@@ -463,17 +563,33 @@ def test_get_or_create_location_uses_normalized_db_key_and_repairs_existing_api_
     patches = []
     monkeypatch.setattr(
         "api_client.api_get",
-        lambda endpoint, params=None: [{"id": 7, "current_name": "Kibbuz Ein HaNetziv", "location": None}],
+        lambda endpoint, params=None: [
+            {"id": 7, "current_name": "Kibbuz Ein HaNetziv", "location": None}
+        ],
     )
     monkeypatch.setattr(
-        "api_client.api_patch", lambda endpoint, object_id, payload: patches.append((endpoint, object_id, payload))
+        "api_client.api_patch",
+        lambda endpoint, object_id, payload: patches.append(
+            (endpoint, object_id, payload)
+        ),
     )
 
-    result = locations.get_or_create_location("Kibbuz Ein HaNetziv", locations_db=locations_db)
+    result = locations.get_or_create_location(
+        "Kibbuz Ein HaNetziv", locations_db=locations_db
+    )
 
     assert result == 7
     assert patches == [
-        ("locations", 7, {"latitude": 32.45, "longitude": 35.51, "wikidata_id": "Q2095906", "geonames_id": "295211"})
+        (
+            "locations",
+            7,
+            {
+                "latitude": 32.45,
+                "longitude": 35.51,
+                "wikidata_id": "Q2095906",
+                "geonames_id": "295211",
+            },
+        )
     ]
 
 
@@ -485,12 +601,20 @@ def test_get_or_create_location_reuses_point_already_linked_to_concept(monkeypat
         calls.append((endpoint, params))
         if params and params.get("search") == "Jerusalem":
             return []
-        return [{"id": 15, "current_name": "Jerusalem (Hebrew University of Jerusalem)", "concept": 547}]
+        return [
+            {
+                "id": 15,
+                "current_name": "Jerusalem (Hebrew University of Jerusalem)",
+                "concept": 547,
+            }
+        ]
 
     monkeypatch.setattr("api_client.api_get", api_get)
     monkeypatch.setattr(
         "api_client.api_post",
-        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("the concept-linked point should be reused")),
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("the concept-linked point should be reused")
+        ),
     )
 
     result = locations.get_or_create_location("Jerusalem", concept_id=547)
@@ -502,10 +626,16 @@ def test_get_or_create_location_reuses_point_already_linked_to_concept(monkeypat
 def test_rebuild_location_workbook_delegates_to_shared_rebuild(monkeypatch):
     calls = []
 
-    monkeypatch.setattr("rebuild_locations.rebuild_workbook", lambda **kwargs: calls.append(kwargs) or {"rows": 1})
+    monkeypatch.setattr(
+        "rebuild_locations.rebuild_workbook",
+        lambda **kwargs: calls.append(kwargs) or {"rows": 1},
+    )
 
     result = locations.rebuild_location_workbook(
-        input_path="input.xlsx", output_path="output.xlsx", data_root="data", taxonomy_path="taxonomy.mmd"
+        input_path="input.xlsx",
+        output_path="output.xlsx",
+        data_root="data",
+        taxonomy_path="taxonomy.mmd",
     )
 
     assert result == {"rows": 1}
@@ -530,7 +660,9 @@ def test_sync_location_concepts_patches_unlinked_resolvable_points():
     result = __import__("locations").sync_location_concepts(
         lambda name: {"Gießen": 42}.get(name),
         api_get=lambda endpoint: locations,
-        api_patch=lambda endpoint, object_id, payload: patches.append((endpoint, object_id, payload)),
+        api_patch=lambda endpoint, object_id, payload: patches.append(
+            (endpoint, object_id, payload)
+        ),
     )
 
     assert result == {"matched": [(1, 42)], "unmapped": ["Koblenz"]}
@@ -549,7 +681,9 @@ def test_sync_location_concepts_enables_aliases_without_embedded_matching():
     result = __import__("locations").sync_location_concepts(
         resolve_location,
         api_get=lambda endpoint: locations,
-        api_patch=lambda endpoint, object_id, payload: patches.append((endpoint, object_id, payload)),
+        api_patch=lambda endpoint, object_id, payload: patches.append(
+            (endpoint, object_id, payload)
+        ),
     )
 
     assert result == {"matched": [(1, 42)], "unmapped": []}
@@ -567,7 +701,9 @@ def test_sync_location_concepts_does_not_steal_an_existing_unique_concept():
     result = __import__("locations").sync_location_concepts(
         lambda name, **kwargs: 42,
         api_get=lambda endpoint: locations,
-        api_patch=lambda endpoint, object_id, payload: patches.append((endpoint, object_id, payload)),
+        api_patch=lambda endpoint, object_id, payload: patches.append(
+            (endpoint, object_id, payload)
+        ),
     )
 
     assert result == {"matched": [], "unmapped": ["Gießen"]}
@@ -577,30 +713,53 @@ def test_sync_location_concepts_does_not_steal_an_existing_unique_concept():
 def test_seed_location_entities_reuses_workbook_rows_and_resolves_concepts(monkeypatch):
     calls = []
     resolver_calls = []
-    monkeypatch.setattr("api_client.api_get", lambda endpoint: {"concept": 449} if endpoint == "locations/1" else [])
+    monkeypatch.setattr(
+        "api_client.api_get",
+        lambda endpoint: {"concept": 449} if endpoint == "locations/1" else [],
+    )
     monkeypatch.setattr("api_client.api_patch", lambda *args, **kwargs: None)
     monkeypatch.setattr(
-        entities, "get_or_create_location", lambda name, **kwargs: calls.append((name, kwargs)) or len(calls)
+        entities,
+        "get_or_create_location",
+        lambda name, **kwargs: calls.append((name, kwargs)) or len(calls),
     )
-    workbook = {"berlin": {"name": "Berlin", "wikidata_id": "Q64", "geonames_id": "2950159"}}
+    workbook = {
+        "berlin": {"name": "Berlin", "wikidata_id": "Q64", "geonames_id": "2950159"}
+    }
 
     def resolve_location(name, **kwargs):
         resolver_calls.append((name, kwargs))
         return 449
 
-    result = locations.seed_location_entities(workbook, resolve_location=resolve_location)
+    result = locations.seed_location_entities(
+        workbook, resolve_location=resolve_location
+    )
 
     assert result == [("Berlin", 1, 449)]
-    assert resolver_calls == [("Berlin", {"allow_aliases": True, "allow_embedded": False})]
+    assert resolver_calls == [
+        ("Berlin", {"allow_aliases": True, "allow_embedded": False})
+    ]
     assert calls == [
-        ("Berlin", {"wikidata_qid": "Q64", "geonames_id": "2950159", "locations_db": workbook, "concept_id": 449})
+        (
+            "Berlin",
+            {
+                "wikidata_qid": "Q64",
+                "geonames_id": "2950159",
+                "locations_db": workbook,
+                "concept_id": 449,
+            },
+        )
     ]
 
 
-def test_seed_location_entities_fails_before_patching_unmapped_canonical_rows(monkeypatch):
+def test_seed_location_entities_fails_before_patching_unmapped_canonical_rows(
+    monkeypatch,
+):
     monkeypatch.setattr(
         "api_client.api_get",
-        lambda endpoint: (_ for _ in ()).throw(AssertionError("unmapped rows should fail before API writes")),
+        lambda endpoint: (_ for _ in ()).throw(
+            AssertionError("unmapped rows should fail before API writes")
+        ),
     )
     workbook = {"unknown": {"name": "Unknown Canonical Place"}}
 

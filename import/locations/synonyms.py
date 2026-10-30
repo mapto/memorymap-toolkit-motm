@@ -26,7 +26,9 @@ from typing import Mapping
 
 import regex as re
 
-LOCATION_TAXONOMY_SYNONYMS_PATH = Path(__file__).resolve().parents[2] / "data" / "location_taxonomy_synonyms.json"
+LOCATION_TAXONOMY_SYNONYMS_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "location_taxonomy_synonyms.json"
+)
 
 
 def taxonomy_label_key(value):
@@ -96,7 +98,10 @@ class LocationTaxonomySynonyms:
         """
         key = taxonomy_label_key(value)
         raw_value = str(value or "").strip().casefold()
-        return bool(raw_value in self.reviewed_unmapped_labels or (key and key in self.reviewed_unmapped_keys))
+        return bool(
+            raw_value in self.reviewed_unmapped_labels
+            or (key and key in self.reviewed_unmapped_keys)
+        )
 
     def is_excluded(self, value) -> bool:
         """Return whether a reviewed location is intentionally left unmapped.
@@ -106,7 +111,10 @@ class LocationTaxonomySynonyms:
         no GO concept, and ``sync_location_concepts`` reports them as unmapped.
         """
         key = taxonomy_label_key(value)
-        return bool(self.is_reviewed_unmapped(value) or any(term in key for term in self.excluded_terms))
+        return bool(
+            self.is_reviewed_unmapped(value)
+            or any(term in key for term in self.excluded_terms)
+        )
 
 
 @lru_cache(maxsize=1)
@@ -122,14 +130,26 @@ def location_taxonomy_synonyms() -> LocationTaxonomySynonyms:
     reviewed_unmapped = data.get("reviewed_unmapped", [])
     return LocationTaxonomySynonyms(
         aliases=MappingProxyType(
-            {taxonomy_label_key(source): target for source, target in data.get("aliases", {}).items()}
+            {
+                taxonomy_label_key(source): target
+                for source, target in data.get("aliases", {}).items()
+            }
         ),
         canonical_parents=MappingProxyType(
-            {taxonomy_label_key(source): target for source, target in data.get("canonical_parents", {}).items()}
+            {
+                taxonomy_label_key(source): target
+                for source, target in data.get("canonical_parents", {}).items()
+            }
         ),
-        excluded_terms=frozenset(taxonomy_label_key(value) for value in data.get("excluded_contains", [])),
-        reviewed_unmapped_keys=frozenset(taxonomy_label_key(label) for label in reviewed_unmapped),
-        reviewed_unmapped_labels=frozenset(str(label).strip().casefold() for label in reviewed_unmapped),
+        excluded_terms=frozenset(
+            taxonomy_label_key(value) for value in data.get("excluded_contains", [])
+        ),
+        reviewed_unmapped_keys=frozenset(
+            taxonomy_label_key(label) for label in reviewed_unmapped
+        ),
+        reviewed_unmapped_labels=frozenset(
+            str(label).strip().casefold() for label in reviewed_unmapped
+        ),
         query_overrides=MappingProxyType(dict(data.get("query_overrides", {}))),
     )
 

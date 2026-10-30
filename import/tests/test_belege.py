@@ -10,7 +10,9 @@ from api_client import normalize_interview_date
 
 DATA_DIR = Path(__file__).parents[2] / "data" / "nuove schede"
 CURRENT_WORKBOOKS = tuple(
-    path for path in sorted(DATA_DIR.glob("belege_*.xlsx")) if "template" not in path.name.lower()
+    path
+    for path in sorted(DATA_DIR.glob("belege_*.xlsx"))
+    if "template" not in path.name.lower()
 )
 
 
@@ -48,7 +50,10 @@ def api_stub(monkeypatch):
 
     def fake_api_get(endpoint, params=None):
         if endpoint == "persons":
-            return [{"identifier": "P-MENTIONED", "id": 11}, {"identifier": "P-SPEAKER", "id": 12}]
+            return [
+                {"identifier": "P-MENTIONED", "id": 11},
+                {"identifier": "P-SPEAKER", "id": 12},
+            ]
         if endpoint == "interviews":
             return [{"archive_id": "I-001", "id": 21}]
         return []
@@ -65,7 +70,9 @@ def api_stub(monkeypatch):
         calls["upserts"].append((endpoint, items))
         first_id = 1000 + sum(len(batch) for _, batch in calls["upserts"][:-1])
         return {
-            "created_items": [{"id": first_id + index, **item} for index, item in enumerate(items)],
+            "created_items": [
+                {"id": first_id + index, **item} for index, item in enumerate(items)
+            ],
             "updated_items": [],
             "errors": [],
         }
@@ -106,7 +113,10 @@ def test_import_belege_builds_interview_and_extraction_payloads(tmp_path, api_st
 
     assert result == [1000]
     assert api_stub["interview_upserts"] == [
-        ("interviews", [{"archive_id": "I-001", "interviewee": 12, "date": "2000-01-01"}])
+        (
+            "interviews",
+            [{"archive_id": "I-001", "interviewee": 12, "date": "2000-01-01"}],
+        )
     ]
     endpoint, payloads = api_stub["upserts"][0]
     assert endpoint == "extractions"
@@ -130,9 +140,20 @@ def test_resolve_people_mentioned_falls_back_to_interviewee_for_self_label():
     person_map = {"P-MENTIONED": 11}
     interviewee_map = {"I-001": 99}
 
-    assert belege.resolve_people_mentioned(row, "I-001_self", person_map, interviewee_map) == 99
-    assert belege.resolve_people_mentioned(row, "I-001_mother", person_map, interviewee_map) is None
-    assert belege.resolve_people_mentioned(row, "P-MENTIONED", person_map, interviewee_map) == 11
+    assert (
+        belege.resolve_people_mentioned(row, "I-001_self", person_map, interviewee_map)
+        == 99
+    )
+    assert (
+        belege.resolve_people_mentioned(
+            row, "I-001_mother", person_map, interviewee_map
+        )
+        is None
+    )
+    assert (
+        belege.resolve_people_mentioned(row, "P-MENTIONED", person_map, interviewee_map)
+        == 11
+    )
 
 
 def test_import_belege_resolves_self_role_label_to_interviewee(tmp_path, monkeypatch):
@@ -165,11 +186,20 @@ def test_import_belege_resolves_self_role_label_to_interviewee(tmp_path, monkeyp
 
     def fake_bulk_upsert(endpoint, items):
         calls["upserts"].append((endpoint, items))
-        return {"created_items": [{"id": 1000, **items[0]}], "updated_items": [], "errors": []}
+        return {
+            "created_items": [{"id": 1000, **items[0]}],
+            "updated_items": [],
+            "errors": [],
+        }
 
     monkeypatch.setattr(belege, "api_get", fake_api_get)
     monkeypatch.setattr(
-        belege, "upsert_interviews", lambda items: ({}, calls["interview_upserts"].append(("interviews", items)) or [])
+        belege,
+        "upsert_interviews",
+        lambda items: (
+            {},
+            calls["interview_upserts"].append(("interviews", items)) or [],
+        ),
     )
     monkeypatch.setattr(belege, "api_bulk_upsert", fake_bulk_upsert)
     monkeypatch.setattr(belege, "get_or_create_concept", lambda label: None)
@@ -207,20 +237,30 @@ def test_import_belege_creates_and_links_interview_from_quelle(tmp_path, monkeyp
 
     def fake_api_get(endpoint, params=None):
         if endpoint == "persons":
-            return [{"identifier": "P-MENTIONED", "id": 11}, {"identifier": "P-SPEAKER", "id": 12}]
+            return [
+                {"identifier": "P-MENTIONED", "id": 11},
+                {"identifier": "P-SPEAKER", "id": 12},
+            ]
         if endpoint == "interviews":
             return []
         return []
 
     def fake_bulk_upsert(endpoint, items):
         calls["upserts"].append((endpoint, items))
-        return {"created_items": [{"id": 1000, **items[0]}], "updated_items": [], "errors": []}
+        return {
+            "created_items": [{"id": 1000, **items[0]}],
+            "updated_items": [],
+            "errors": [],
+        }
 
     monkeypatch.setattr(belege, "api_get", fake_api_get)
     monkeypatch.setattr(
         belege,
         "upsert_interviews",
-        lambda items: ({"IS_E_00170": 21}, calls["interview_upserts"].append(("interviews", items)) or []),
+        lambda items: (
+            {"IS_E_00170": 21},
+            calls["interview_upserts"].append(("interviews", items)) or [],
+        ),
     )
     monkeypatch.setattr(belege, "api_bulk_upsert", fake_bulk_upsert)
     monkeypatch.setattr(belege, "get_or_create_concept", lambda label: None)
@@ -228,17 +268,23 @@ def test_import_belege_creates_and_links_interview_from_quelle(tmp_path, monkeyp
     monkeypatch.setattr(belege, "tqdm", lambda rows, **kwargs: rows)
 
     assert belege.import_belege(workbook_path) == [1000]
-    assert calls["interview_upserts"] == [("interviews", [{"archive_id": "IS_E_00170", "interviewee": 12}])]
+    assert calls["interview_upserts"] == [
+        ("interviews", [{"archive_id": "IS_E_00170", "interviewee": 12}])
+    ]
     assert calls["upserts"][0][1][0]["interview"] == 21
 
 
 def test_parse_interview_id_from_quelle_normalizes_archive_number():
     assert (
-        belege.parse_interview_id_from_quelle("Anne Betten – [IS_E_170](https://example.test/interview)")
+        belege.parse_interview_id_from_quelle(
+            "Anne Betten – [IS_E_170](https://example.test/interview)"
+        )
         == "IS_E_00170"
     )
     assert (
-        belege.parse_interview_id_from_quelle("Anne Betten – [IS_E_00124](https://example.test/interview)")
+        belege.parse_interview_id_from_quelle(
+            "Anne Betten – [IS_E_00124](https://example.test/interview)"
+        )
         == "IS_E_00124"
     )
 
@@ -257,7 +303,11 @@ def test_import_belege_returns_created_and_updated_ids(tmp_path, monkeypatch):
     monkeypatch.setattr(
         belege,
         "api_bulk_upsert",
-        lambda endpoint, items: {"created_items": [{"id": 101}], "updated_items": [{"id": 202}], "errors": []},
+        lambda endpoint, items: {
+            "created_items": [{"id": 101}],
+            "updated_items": [{"id": 202}],
+            "errors": [],
+        },
     )
 
     assert belege.import_belege(workbook_path) == [101, 202]
@@ -267,7 +317,9 @@ def data_rows(path):
     workbook = load_workbook(path, read_only=True)
     try:
         all_rows = list(workbook["Belege"].iter_rows(values_only=True))
-        return [row for row in all_rows[3:] if row and any(cell is not None for cell in row)]
+        return [
+            row for row in all_rows[3:] if row and any(cell is not None for cell in row)
+        ]
     finally:
         workbook.close()
 
@@ -286,4 +338,6 @@ def test_all_rows_from_current_workbook_are_imported(workbook_path, api_stub):
     assert len(api_stub["upserts"]) == 1
     _, payloads = api_stub["upserts"][0]
     assert len(payloads) == len(rows)
-    assert [payload["identifier"] for payload in payloads] == [belege.clean_str(row[0]) for row in rows]
+    assert [payload["identifier"] for payload in payloads] == [
+        belege.clean_str(row[0]) for row in rows
+    ]

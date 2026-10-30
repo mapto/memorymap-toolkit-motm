@@ -20,7 +20,11 @@ from pathlib import Path
 
 import openpyxl
 
-from locations.geo import _coordinate_pair, extract_geonames_id, resolve_location_coordinates
+from locations.geo import (
+    _coordinate_pair,
+    extract_geonames_id,
+    resolve_location_coordinates,
+)
 from locations.names import normalize_location
 from utils import extract_id_from_url, is_empty
 
@@ -39,6 +43,77 @@ LOCATIONS_WORKBOOK_PATH = Path(__file__).resolve().parents[1] / "locations.xlsx"
 #   7: www.geonames.org, 8: www.wikidata.org, 9+: other URLs
 
 _locations_db = {}  # normalize_location(name) -> {name, lat, long, ...}
+
+
+def _header_columns(ws):
+    """Map each stripped header in row 1 of ``ws`` to its 1-indexed column number."""
+    return {
+        str(ws.cell(1, column).value or "").strip(): column
+        for column in range(1, ws.max_column + 1)
+    }
+
+
+def _cell_value(ws, headers, row, field, default=""):
+    """Return the value of the column named ``field`` in ``row``, or ``default`` when that column is absent."""
+    column = headers.get(field)
+    return ws.cell(row, column).value if column else default
+
+
+def _extra_urls_after_geonames(ws, headers, row):
+    """Collect every populated workbook column after the GeoNames column.
+
+    Columns to the right of ``www.geonames.org`` hold extra source URLs, such as
+    Wikidata links and archive pages. Blank cells and the strings ``nan`` and
+    ``none`` are skipped. Returns a dict from header to URL for this row, or an
+    empty dict when the GeoNames column is absent.
+    """
+    geonames_column = headers.get("www.geonames.org")
+    if geonames_column is None:
+        return {}
+    extra_urls = {}
+    for column in range(geonames_column + 1, ws.max_column + 1):
+        header = str(ws.cell(1, column).value or "").strip()
+        value = str(ws.cell(row, column).value or "").strip()
+        if header and value and value.lower() not in {"nan", "none"}:
+            extra_urls[header] = value
+    return extra_urls
+
+
+def _record_from_row(ws, headers, row, name):
+    """Build the ``_locations_db`` record for workbook row ``row``, whose ``location`` cell is ``name``."""
+    wikidata_url = str(_cell_value(ws, headers, row, "www.wikidata.org") or "").strip()
+    geonames_url = str(_cell_value(ws, headers, row, "www.geonames.org") or "").strip()
+    return {
+        "name": str(name).strip(),
+        "lat": _cell_value(ws, headers, row, "lat"),
+        "long": _cell_value(ws, headers, row, "long"),
+        "label": str(_cell_value(ws, headers, row, "label") or "").strip(),
+        "wider_region": str(
+            _cell_value(ws, headers, row, "wider_region") or ""
+        ).strip(),
+        "coordinate_source": str(
+            _cell_value(ws, headers, row, "coordinate_source") or ""
+        ).strip(),
+        "wikidata_id": extract_id_from_url(wikidata_url),
+        "geonames_id": extract_geonames_id(geonames_url),
+        "wikidata_url": wikidata_url if wikidata_url and wikidata_url != "nan" else "",
+        "geonames_url": geonames_url if geonames_url and geonames_url != "nan" else "",
+        "extra_url": _extra_urls_after_geonames(ws, headers, row),
+    }
+
+
+def _backfill_coordinates(xlsx_path, save_enriched):
+    """Resolve missing coordinates for each record in ``_locations_db``, then save when any pair was added."""
+    changed = False
+    for entry in _locations_db.values():
+        before = _coordinate_pair(entry)
+        # Coordinates in the workbook are the trusted local cache. Do not
+        # query external providers when both cached values are present.
+        after = before if before is not None else resolve_location_coordinates(entry)
+        if after is not None and after != before:
+            changed = True
+    if changed and save_enriched:
+        save_locations_db(xlsx_path)
 
 
 def load_locations_db(xlsx_path=None, *, enrich_coordinates=True, save_enriched=True):
@@ -71,62 +146,14 @@ def load_locations_db(xlsx_path=None, *, enrich_coordinates=True, save_enriched=
     wb = openpyxl.load_workbook(xlsx_path)
     ws = wb.active
     assert ws is not None
-    headers = {str(ws.cell(1, column).value or "").strip(): column for column in range(1, ws.max_column + 1)}
-
-    def cell(row, field, default=""):
-        column = headers.get(field)
-        return ws.cell(row, column).value if column else default
-
-    def extra_urls_after_geonames(row):
-        """Collect every populated workbook column after the GeoNames column.
-
-        Columns to the right of ``www.geonames.org`` hold extra source URLs, such as
-        Wikidata links and archive pages. Blank cells and the strings ``nan`` and
-        ``none`` are skipped. Returns a dict from header to URL for this row, or an
-        empty dict when the GeoNames column is absent.
-        """
-        geonames_column = headers.get("www.geonames.org")
-        if geonames_column is None:
-            return {}
-        extra_urls = {}
-        for column in range(geonames_column + 1, ws.max_column + 1):
-            header = str(ws.cell(1, column).value or "").strip()
-            value = str(ws.cell(row, column).value or "").strip()
-            if header and value and value.lower() not in {"nan", "none"}:
-                extra_urls[header] = value
-        return extra_urls
-
+    headers = _header_columns(ws)
     for r in range(2, ws.max_row + 1):
-        name = cell(r, "location")
+        name = _cell_value(ws, headers, r, "location")
         if not name:
             continue
-        key = normalize_location(name)
-        wikidata_url = str(cell(r, "www.wikidata.org") or "").strip()
-        geonames_url = str(cell(r, "www.geonames.org") or "").strip()
-        _locations_db[key] = {
-            "name": str(name).strip(),
-            "lat": cell(r, "lat"),
-            "long": cell(r, "long"),
-            "label": str(cell(r, "label") or "").strip(),
-            "wider_region": str(cell(r, "wider_region") or "").strip(),
-            "coordinate_source": str(cell(r, "coordinate_source") or "").strip(),
-            "wikidata_id": extract_id_from_url(wikidata_url),
-            "geonames_id": extract_geonames_id(geonames_url),
-            "wikidata_url": wikidata_url if wikidata_url and wikidata_url != "nan" else "",
-            "geonames_url": geonames_url if geonames_url and geonames_url != "nan" else "",
-            "extra_url": extra_urls_after_geonames(r),
-        }
+        _locations_db[normalize_location(name)] = _record_from_row(ws, headers, r, name)
     if enrich_coordinates:
-        changed = False
-        for entry in _locations_db.values():
-            before = _coordinate_pair(entry)
-            # Coordinates in the workbook are the trusted local cache. Do not
-            # query external providers when both cached values are present.
-            after = before if before is not None else resolve_location_coordinates(entry)
-            if after is not None and after != before:
-                changed = True
-        if changed and save_enriched:
-            save_locations_db(xlsx_path)
+        _backfill_coordinates(xlsx_path, save_enriched)
     print(f"  Loaded {len(_locations_db)} locations from locations.xlsx")
     return _locations_db
 
@@ -148,11 +175,152 @@ def _extra_url_mapping(value):
             if str(header).strip() and not is_empty(url)
         }
     if isinstance(value, (list, tuple)):
-        return {f"extra_url_{index + 1}": str(url).strip() for index, url in enumerate(value) if not is_empty(url)}
+        return {
+            f"extra_url_{index + 1}": str(url).strip()
+            for index, url in enumerate(value)
+            if not is_empty(url)
+        }
     if not is_empty(value):
         # Preserve legacy scalar callers without coupling it to a particular host.
         return {"extra_url": str(value).strip()}
     return {}
+
+
+# Column headers of a newly created locations.xlsx, in output order.
+_LOCATION_HEADERS = [
+    "location",
+    "bag_of_words",
+    "super_region",
+    "wider_region",
+    "coordinate_source",
+    "lat",
+    "long",
+    "label",
+    "www.geonames.org",
+    "www.wikidata.org",
+]
+
+# Workbook header -> record field, for the columns that save_locations_db fills.
+_WORKBOOK_FIELDS = {
+    "location": "name",
+    "lat": "lat",
+    "long": "long",
+    "label": "label",
+    "wider_region": "wider_region",
+    "coordinate_source": "coordinate_source",
+    "www.geonames.org": "geonames_url",
+    "www.wikidata.org": "wikidata_url",
+}
+
+
+def _existing_rows_by_key(ws, headers):
+    """Map the normalized name of each populated ``location`` cell to its row number."""
+    name_column = headers.get("location")
+    existing_rows = {}
+    for r in range(2, ws.max_row + 1):
+        name = ws.cell(r, name_column).value if name_column else None
+        if name:
+            existing_rows[normalize_location(name)] = r
+    return existing_rows
+
+
+def _column_for_header(ws, headers, header):
+    """Return the column for ``header``, appending a new column headed ``header`` when it is missing."""
+    column = headers.get(header)
+    if column is None:
+        column = ws.max_column + 1
+        ws.cell(1, column).value = header
+        headers[header] = column
+    return column
+
+
+def _fill_empty_cells(ws, headers, row_num, loc):
+    """Fill the empty mapped cells of an existing row from ``loc``. Values already in the workbook are kept."""
+    for header, field in _WORKBOOK_FIELDS.items():
+        column = headers.get(header)
+        if column is None or header == "location":
+            continue
+        if is_empty(ws.cell(row_num, column).value):
+            new_val = loc.get(field)
+            if not is_empty(new_val):
+                ws.cell(row_num, column).value = new_val
+
+
+def _merge_existing_row(ws, headers, row_num, loc):
+    """Merge ``loc`` into the existing workbook row ``row_num``, filling only empty cells."""
+    _fill_empty_cells(ws, headers, row_num, loc)
+    for header, url in _extra_url_mapping(loc.get("extra_url")).items():
+        column = _column_for_header(ws, headers, header)
+        if is_empty(ws.cell(row_num, column).value) and not is_empty(url):
+            ws.cell(row_num, column).value = url
+
+
+def _append_record_row(ws, headers, loc):
+    """Append a row for ``loc`` at the bottom of the workbook."""
+    values = [""] * ws.max_column
+    for header, field in _WORKBOOK_FIELDS.items():
+        column = headers.get(header)
+        if column is not None:
+            values[column - 1] = loc.get(field, "") or ""
+    for header, url in _extra_url_mapping(loc.get("extra_url")).items():
+        column = _column_for_header(ws, headers, header)
+        while len(values) < column:
+            values.append("")
+        values[column - 1] = url
+    ws.append(values)
+
+
+def _merge_into_workbook(xlsx_path):
+    """Merge ``_locations_db`` into the workbook at ``xlsx_path``.
+
+    Returns the workbook and the number of rows appended. Existing rows are merged in place.
+    """
+    wb = openpyxl.load_workbook(xlsx_path)
+    ws = wb.active
+    assert ws is not None
+    headers = _header_columns(ws)
+    existing_rows = _existing_rows_by_key(ws, headers)
+    added = 0
+    for key in sorted(_locations_db.keys()):
+        loc = _locations_db[key]
+        if key in existing_rows:
+            _merge_existing_row(ws, headers, existing_rows[key], loc)
+        else:
+            _append_record_row(ws, headers, loc)
+            added += 1
+    return wb, added
+
+
+def _new_location_workbook():
+    """Build a workbook with the standard headers, one column per extra URL header, and one row per record."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    extra_headers = sorted(
+        {
+            header
+            for location in _locations_db.values()
+            for header in _extra_url_mapping(location.get("extra_url"))
+            if header not in _LOCATION_HEADERS
+        }
+    )
+    output_headers = _LOCATION_HEADERS + extra_headers
+    ws.append(output_headers)
+    for key in sorted(_locations_db.keys()):
+        loc = _locations_db[key]
+        values = {
+            "location": loc["name"],
+            "lat": loc.get("lat") or "",
+            "long": loc.get("long") or "",
+            "label": loc.get("label", ""),
+            "wider_region": loc.get("wider_region", ""),
+            "coordinate_source": loc.get("coordinate_source", ""),
+            "www.geonames.org": loc.get("geonames_url", ""),
+            "www.wikidata.org": loc.get("wikidata_url", ""),
+        }
+        values.update(_extra_url_mapping(loc.get("extra_url")))
+        ws.append([values.get(header, "") for header in output_headers])
+    return wb
 
 
 def save_locations_db(xlsx_path=None):
@@ -168,111 +336,14 @@ def save_locations_db(xlsx_path=None):
     """
     if xlsx_path is None:
         xlsx_path = LOCATIONS_WORKBOOK_PATH
-    HEADERS = [
-        "location",
-        "bag_of_words",
-        "super_region",
-        "wider_region",
-        "coordinate_source",
-        "lat",
-        "long",
-        "label",
-        "www.geonames.org",
-        "www.wikidata.org",
-    ]
     if os.path.exists(xlsx_path):
-        wb = openpyxl.load_workbook(xlsx_path)
-        ws = wb.active
-        assert ws is not None
-        headers = {str(ws.cell(1, column).value or "").strip(): column for column in range(1, ws.max_column + 1)}
-        fields = {
-            "location": "name",
-            "lat": "lat",
-            "long": "long",
-            "label": "label",
-            "wider_region": "wider_region",
-            "coordinate_source": "coordinate_source",
-            "www.geonames.org": "geonames_url",
-            "www.wikidata.org": "wikidata_url",
-        }
-        existing_rows = {}
-        for r in range(2, ws.max_row + 1):
-            name_column = headers.get("location")
-            name = ws.cell(r, name_column).value if name_column else None
-            if name:
-                existing_rows[normalize_location(name)] = r
-        added = 0
-        for key in sorted(_locations_db.keys()):
-            loc = _locations_db[key]
-            if key in existing_rows:
-                row_num = existing_rows[key]
-                for header, field in fields.items():
-                    column = headers.get(header)
-                    if column is None or header == "location":
-                        continue
-                    if is_empty(ws.cell(row_num, column).value):
-                        new_val = loc.get(field)
-                        if not is_empty(new_val):
-                            ws.cell(row_num, column).value = new_val
-                extra_urls = _extra_url_mapping(loc.get("extra_url"))
-                for header, url in extra_urls.items():
-                    column = headers.get(header)
-                    if column is None:
-                        column = ws.max_column + 1
-                        ws.cell(1, column).value = header
-                        headers[header] = column
-                    if is_empty(ws.cell(row_num, column).value) and not is_empty(url):
-                        ws.cell(row_num, column).value = url
-            else:
-                values = [""] * ws.max_column
-                for header, field in fields.items():
-                    column = headers.get(header)
-                    if column is not None:
-                        values[column - 1] = loc.get(field, "") or ""
-                for header, url in _extra_url_mapping(loc.get("extra_url")).items():
-                    column = headers.get(header)
-                    if column is None:
-                        column = ws.max_column + 1
-                        ws.cell(1, column).value = header
-                        headers[header] = column
-                        values.append("")
-                    while len(values) < column:
-                        values.append("")
-                    values[column - 1] = url
-                ws.append(values)
-                added += 1
+        wb, added = _merge_into_workbook(xlsx_path)
     else:
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        assert ws is not None
-        extra_headers = sorted(
-            {
-                header
-                for location in _locations_db.values()
-                for header in _extra_url_mapping(location.get("extra_url"))
-                if header not in HEADERS
-            }
-        )
-        output_headers = HEADERS + extra_headers
-        ws.append(output_headers)
-        added = 0
-        for key in sorted(_locations_db.keys()):
-            loc = _locations_db[key]
-            values = {
-                "location": loc["name"],
-                "lat": loc.get("lat") or "",
-                "long": loc.get("long") or "",
-                "label": loc.get("label", ""),
-                "wider_region": loc.get("wider_region", ""),
-                "coordinate_source": loc.get("coordinate_source", ""),
-                "www.geonames.org": loc.get("geonames_url", ""),
-                "www.wikidata.org": loc.get("wikidata_url", ""),
-            }
-            values.update(_extra_url_mapping(loc.get("extra_url")))
-            ws.append([values.get(header, "") for header in output_headers])
-            added += 1
+        wb, added = _new_location_workbook(), len(_locations_db)
     wb.save(xlsx_path)
-    print(f"  Saved locations.xlsx: {added} new rows added, {len(_locations_db)} total in db")
+    print(
+        f"  Saved locations.xlsx: {added} new rows added, {len(_locations_db)} total in db"
+    )
 
 
 def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
@@ -290,20 +361,36 @@ def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
     name = str(name).strip()
     key = normalize_location(name)
     if key in _locations_db:
-        if wikidata_qid and wikidata_qid not in ("", "nan") and not _locations_db[key].get("wikidata_id"):
+        if (
+            wikidata_qid
+            and wikidata_qid not in ("", "nan")
+            and not _locations_db[key].get("wikidata_id")
+        ):
             _locations_db[key]["wikidata_id"] = wikidata_qid
-            _locations_db[key]["wikidata_url"] = f"https://www.wikidata.org/wiki/{wikidata_qid}"
-        if geonames_id and geonames_id not in ("", "nan") and not _locations_db[key].get("geonames_id"):
+            _locations_db[key]["wikidata_url"] = (
+                f"https://www.wikidata.org/wiki/{wikidata_qid}"
+            )
+        if (
+            geonames_id
+            and geonames_id not in ("", "nan")
+            and not _locations_db[key].get("geonames_id")
+        ):
             _locations_db[key]["geonames_id"] = geonames_id
-            _locations_db[key]["geonames_url"] = f"https://www.geonames.org/{geonames_id}"
+            _locations_db[key]["geonames_url"] = (
+                f"https://www.geonames.org/{geonames_id}"
+            )
         return
     _locations_db[key] = {
         "name": name,
         "lat": None,
         "long": None,
         "label": "",
-        "wikidata_id": wikidata_qid if wikidata_qid and wikidata_qid not in ("", "nan") else "",
-        "geonames_id": geonames_id if geonames_id and geonames_id not in ("", "nan") else "",
+        "wikidata_id": wikidata_qid
+        if wikidata_qid and wikidata_qid not in ("", "nan")
+        else "",
+        "geonames_id": geonames_id
+        if geonames_id and geonames_id not in ("", "nan")
+        else "",
         "wikidata_url": f"https://www.wikidata.org/wiki/{wikidata_qid}"
         if wikidata_qid and wikidata_qid not in ("", "nan")
         else "",
@@ -314,7 +401,9 @@ def upsert_location_db(name, wikidata_qid=None, geonames_id=None):
     }
 
 
-def rebuild_location_workbook(input_path=None, output_path=None, data_root=None, taxonomy_path=None, **kwargs):
+def rebuild_location_workbook(
+    input_path=None, output_path=None, data_root=None, taxonomy_path=None, **kwargs
+):
     """Rebuild the shared location workbook for the chronotopi import.
 
     The source-merging and geospatial containment implementation lives in
@@ -416,6 +505,8 @@ def link_locations_to_regions(locations_db):
 
     if updates:
         result = api_bulk_update("locations", updates)
-        print(f"  Linked {result['updated']} locations to regions ({len(unique_regions)} regions)")
+        print(
+            f"  Linked {result['updated']} locations to regions ({len(unique_regions)} regions)"
+        )
     else:
         print("  No region updates needed")

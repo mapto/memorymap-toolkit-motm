@@ -23,7 +23,12 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
-from locations import taxonomy_alias, taxonomy_label_key, taxonomy_location_parent, taxonomy_match_excluded
+from locations import (
+    taxonomy_alias,
+    taxonomy_label_key,
+    taxonomy_location_parent,
+    taxonomy_match_excluded,
+)
 from person_taxonomy import person_taxonomy_key
 from taxonomy import Taxonomy, TaxonomyError, TaxonomyNode, _extract_key, _label_key
 
@@ -78,16 +83,23 @@ class TaxonomyImport:
             node
             for node in self.nodes_by_key.values()
             if _label_key(node.label) == key
-            and (top_level is None or _label_key(_extract_key(node.top_level)) == _label_key(top_level))
+            and (
+                top_level is None
+                or _label_key(_extract_key(node.top_level)) == _label_key(top_level)
+            )
         ]
         if not candidates:
             return None
         if len(candidates) > 1:
             paths = [" > ".join(node.key) for node in candidates]
-            raise TaxonomyError(f"Source label {label!r} is ambiguous in the taxonomy: {paths}")
+            raise TaxonomyError(
+                f"Source label {label!r} is ambiguous in the taxonomy: {paths}"
+            )
         return self.ids_by_key[candidates[0].key]
 
-    def resolve_location(self, label: str, *, allow_aliases: bool = True, allow_embedded: bool = True) -> int | None:
+    def resolve_location(
+        self, label: str, *, allow_aliases: bool = True, allow_embedded: bool = True
+    ) -> int | None:
         """Resolve a source location to its most specific GO concept.
 
         Metadata and chronotopi use descriptive variants such as street
@@ -128,7 +140,9 @@ class TaxonomyImport:
             if _label_key(_extract_key(node.top_level)) != "go":
                 continue
             node_label = taxonomy_label_key(node.label)
-            if node_label and re.search(rf"(?:^| ){re.escape(node_label)}(?: |$)", normalized):
+            if node_label and re.search(
+                rf"(?:^| ){re.escape(node_label)}(?: |$)", normalized
+            ):
                 candidates.append((len(node_label), node))
         if not candidates:
             return None
@@ -169,7 +183,9 @@ class TaxonomyImport:
         """
         return self._ensure_location_concept(label, resolving=set())
 
-    def _ensure_location_concept(self, label: str, *, resolving: set[str]) -> int | None:
+    def _ensure_location_concept(
+        self, label: str, *, resolving: set[str]
+    ) -> int | None:
         """Create a missing location and any missing configured ancestors.
 
         ``resolving`` holds the keys of the parent chain being created. Meeting
@@ -186,7 +202,9 @@ class TaxonomyImport:
         canonical = taxonomy_alias(label)
         key = _label_key(canonical)
         if key in resolving:
-            raise TaxonomyError(f"Cyclic canonical parent hints while importing {canonical!r}")
+            raise TaxonomyError(
+                f"Cyclic canonical parent hints while importing {canonical!r}"
+            )
         identity = ("go", "supplemental", key)
         existing = self.ids_by_key.get(identity)
         if existing is not None:
@@ -197,22 +215,39 @@ class TaxonomyImport:
         if parent_label:
             parent_id = self.resolve_location_exact(parent_label)
             if parent_id is None:
-                parent_id = self._ensure_location_concept(parent_label, resolving=next_resolving)
+                parent_id = self._ensure_location_concept(
+                    parent_label, resolving=next_resolving
+                )
         else:
-            raise TaxonomyError(f"No canonical parent hint for supplemental location {canonical!r}")
+            raise TaxonomyError(
+                f"No canonical parent hint for supplemental location {canonical!r}"
+            )
         if parent_id is None:
             raise TaxonomyError(f"No GO parent available for location {canonical!r}")
 
-        concept_id = self.create_concept(canonical, parent_id=parent_id, identity=identity)
+        concept_id = self.create_concept(
+            canonical, parent_id=parent_id, identity=identity
+        )
         if concept_id is None:
             raise TaxonomyError(f"Could not create supplemental location {canonical!r}")
         parent_key = next(
-            (candidate_key for candidate_key, candidate_id in self.ids_by_key.items() if candidate_id == parent_id),
+            (
+                candidate_key
+                for candidate_key, candidate_id in self.ids_by_key.items()
+                if candidate_id == parent_id
+            ),
             None,
         )
         if parent_key is None:
-            raise TaxonomyError(f"Could not identify imported GO parent for {canonical!r}")
-        node = TaxonomyNode(key=identity, label=canonical, parent_key=parent_key, top_level="GO – geographischer Ort")
+            raise TaxonomyError(
+                f"Could not identify imported GO parent for {canonical!r}"
+            )
+        node = TaxonomyNode(
+            key=identity,
+            label=canonical,
+            parent_key=parent_key,
+            top_level="GO – geographischer Ort",
+        )
         self.nodes_by_key[identity] = node
         self.ids_by_key[identity] = concept_id
         return concept_id
@@ -234,7 +269,10 @@ class TaxonomyImport:
 
 
 def import_taxonomy(
-    taxonomy: Taxonomy, create_concept: ConceptCreator, *, person_aliases: Mapping[str, str] | None = None
+    taxonomy: Taxonomy,
+    create_concept: ConceptCreator,
+    *,
+    person_aliases: Mapping[str, str] | None = None,
 ) -> TaxonomyImport:
     """Persist taxonomy nodes parent-first and return their resolved IDs.
 
@@ -267,9 +305,15 @@ def import_taxonomy(
     ids_by_key: dict[tuple[str, ...], int] = {}
     nodes_by_key = {node.key: node for node in nodes}
     normalized_person_aliases: dict[str, str] = {}
-    personae_nodes = [node for node in nodes if _label_key(_extract_key(node.top_level)) == _label_key("Personae")]
+    personae_nodes = [
+        node
+        for node in nodes
+        if _label_key(_extract_key(node.top_level)) == _label_key("Personae")
+    ]
     personae_labels = {_label_key(node.label) for node in personae_nodes}
-    personae_parent_keys = {node.parent_key for node in personae_nodes if node.parent_key is not None}
+    personae_parent_keys = {
+        node.parent_key for node in personae_nodes if node.parent_key is not None
+    }
     personae_leaf_labels = {
         _label_key(node.label)
         for node in personae_nodes
@@ -282,16 +326,24 @@ def import_taxonomy(
             continue
         previous = normalized_person_aliases.get(source_key)
         if previous and _label_key(previous) != _label_key(target_label):
-            raise TaxonomyError(f"Conflicting person aliases for {source!r}: {previous!r} and {target_label!r}")
+            raise TaxonomyError(
+                f"Conflicting person aliases for {source!r}: {previous!r} and {target_label!r}"
+            )
         if _label_key(target_label) not in personae_labels:
-            raise TaxonomyError(f"Person alias target {target_label!r} is not in the Personae taxonomy")
+            raise TaxonomyError(
+                f"Person alias target {target_label!r} is not in the Personae taxonomy"
+            )
         if _label_key(target_label) not in personae_leaf_labels:
-            raise TaxonomyError(f"Person alias target {target_label!r} is not a Personae leaf")
+            raise TaxonomyError(
+                f"Person alias target {target_label!r} is not a Personae leaf"
+            )
         normalized_person_aliases[source_key] = target_label
 
     for node in nodes:
         parent_id = ids_by_key.get(node.parent_key) if node.parent_key else None
-        concept_id = create_concept(node.label, parent_id=parent_id, icon=node.icon or None, identity=node.key)
+        concept_id = create_concept(
+            node.label, parent_id=parent_id, icon=node.icon or None, identity=node.key
+        )
         if concept_id is None:
             raise TaxonomyError(f"Could not import taxonomy node {node.label!r}")
         ids_by_key[node.key] = concept_id

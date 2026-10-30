@@ -38,6 +38,68 @@ def _as_object_list(value):
     return []
 
 
+def _timespan_conflicts(biography, person, timespans):
+    """Return the date conflicts between one planned biography and one Person.
+
+    The stored lifespan is taken from ``timespans``, a map of listed timespans by
+    ID. It is fetched with ``api_get`` only when the listing lacks it. A stored
+    date with no overlap with the planned span is a conflict.
+    """
+    timespan_id = person.get("lifespan")
+    if not timespan_id:
+        return []
+    timespan = timespans.get(str(timespan_id))
+    if timespan is None:
+        timespan = api_get(f"timespans/{timespan_id}")
+    if not isinstance(timespan, Mapping):
+        return []
+
+    conflicts = []
+    for kind in ("birth", "death"):
+        incoming = getattr(biography, f"{kind}_span")
+        existing_value = timespan.get("start" if kind == "birth" else "end")
+        metadata_span = getattr(biography, f"metadata_{kind}_span")
+        existing_span = _stored_date_span(existing_value, metadata_span)
+        if (
+            incoming
+            and existing_span
+            and _span_intersection(incoming, existing_span) is None
+        ):
+            conflicts.append(
+                f"Existing Person {person['id']} {kind} date "
+                f"{_span_label(existing_span)} conflicts with "
+                f"planned value {_span_label(incoming)} for "
+                f"{biography.person_name!r}"
+            )
+    return conflicts
+
+
+def _place_conflicts(biography, person, location_cache):
+    """Return the place conflicts between one planned biography and one Person.
+
+    A planned place is compared with the stored location name, and only when both
+    exist. A place that is not equivalent under ``place_names_equivalent`` is a
+    conflict. ``location_cache`` is shared across Persons, so each location is read
+    once.
+    """
+    conflicts = []
+    for kind in ("birth", "death"):
+        incoming_place = getattr(biography, f"{kind}_place")
+        existing_id = person.get(f"{kind}_place")
+        if not incoming_place or not existing_id:
+            continue
+        existing_place = _location_name(existing_id, location_cache)
+        if existing_place and not place_names_equivalent(
+            incoming_place, existing_place
+        ):
+            conflicts.append(
+                f"Existing Person {person['id']} {kind} place "
+                f"{existing_place!r} conflicts with planned value "
+                f"{incoming_place!r} for {biography.person_name!r}"
+            )
+    return conflicts
+
+
 def validate_existing_person_biographies(plan) -> None:
     """Read-only API preflight for existing Person biography conflicts.
 
@@ -56,45 +118,17 @@ def validate_existing_person_biographies(plan) -> None:
     people = _as_object_list(api_get("persons"))
     people_by_identity = _people_by_identity(people, aliases)
     timespans = {
-        str(item.get("id")): item for item in _as_object_list(api_get("timespans")) if item.get("id") is not None
+        str(item.get("id")): item
+        for item in _as_object_list(api_get("timespans"))
+        if item.get("id") is not None
     }
     location_cache: dict[str, str | None] = {}
     conflicts = []
 
     for biography in biographies:
-        matches = people_by_identity.get(biography.identity_key, [])
-        for person in matches:
-            timespan_id = person.get("lifespan")
-            if timespan_id:
-                timespan = timespans.get(str(timespan_id))
-                if timespan is None:
-                    timespan = api_get(f"timespans/{timespan_id}")
-                if isinstance(timespan, Mapping):
-                    for kind in ("birth", "death"):
-                        incoming = getattr(biography, f"{kind}_span")
-                        existing_value = timespan.get("start" if kind == "birth" else "end")
-                        metadata_span = getattr(biography, f"metadata_{kind}_span")
-                        existing_span = _stored_date_span(existing_value, metadata_span)
-                        if incoming and existing_span and _span_intersection(incoming, existing_span) is None:
-                            conflicts.append(
-                                f"Existing Person {person['id']} {kind} date "
-                                f"{_span_label(existing_span)} conflicts with "
-                                f"planned value {_span_label(incoming)} for "
-                                f"{biography.person_name!r}"
-                            )
-
-            for kind in ("birth", "death"):
-                incoming_place = getattr(biography, f"{kind}_place")
-                existing_id = person.get(f"{kind}_place")
-                if not incoming_place or not existing_id:
-                    continue
-                existing_place = _location_name(existing_id, location_cache)
-                if existing_place and not place_names_equivalent(incoming_place, existing_place):
-                    conflicts.append(
-                        f"Existing Person {person['id']} {kind} place "
-                        f"{existing_place!r} conflicts with planned value "
-                        f"{incoming_place!r} for {biography.person_name!r}"
-                    )
+        for person in people_by_identity.get(biography.identity_key, []):
+            conflicts.extend(_timespan_conflicts(biography, person, timespans))
+            conflicts.extend(_place_conflicts(biography, person, location_cache))
 
     if conflicts:
         raise PersonBiographyConflictError(conflicts)

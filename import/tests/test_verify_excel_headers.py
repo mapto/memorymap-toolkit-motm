@@ -88,7 +88,9 @@ class TestConformingFiles:
         """Belege, chronotopi, and metadati files that match report no errors."""
         _write_belege(data_dir, ["Name", "Vorname", "Geburt"])
         _write_chronotopi(data_dir, ["event_id", "event_label", "date_start"])
-        _write_metadati(data_dir, ["Titel", "Quelle 1", "L1", "L2"], ["Feld A", "Feld B"])
+        _write_metadati(
+            data_dir, ["Titel", "Quelle 1", "L1", "L2"], ["Feld A", "Feld B"]
+        )
         result = veh.verify_files(data_dir, template_dir)
         assert result.discrepancies_found is False
         assert result.files_checked == 3
@@ -102,7 +104,9 @@ class TestConformingFiles:
 
     def test_quelle_keys_count_as_one_group(self, template_dir, data_dir):
         """A different Quelle number still matches, because Quelle keys are grouped."""
-        _write_metadati(data_dir, ["Titel", "Quelle 7", "L1", "L2"], ["Feld A", "Feld B"])
+        _write_metadati(
+            data_dir, ["Titel", "Quelle 7", "L1", "L2"], ["Feld A", "Feld B"]
+        )
         result = veh.verify_files(data_dir, template_dir)
         assert result.discrepancies_found is False
 
@@ -135,7 +139,9 @@ class TestColumnDiscrepancies:
         assert error.extra == ["notiz"]
         assert error.missing == []
 
-    def test_chronotopi_file_is_checked_against_v4_template(self, template_dir, data_dir):
+    def test_chronotopi_file_is_checked_against_v4_template(
+        self, template_dir, data_dir
+    ):
         """A chronotopi file is matched to the v4 template and its columns checked."""
         _write_chronotopi(data_dir, ["event_id", "event_label"])
         result = veh.verify_files(data_dir, template_dir)
@@ -186,7 +192,9 @@ class TestErrorsAndHelpers:
         assert "Data directory not found" in result.error
         assert result.files_checked == 0
 
-    def test_missing_literal_path_exits_with_status_one(self, data_dir, monkeypatch, capsys):
+    def test_missing_literal_path_exits_with_status_one(
+        self, data_dir, monkeypatch, capsys
+    ):
         """A literal path that does not exist exits with status 1 and a message."""
         monkeypatch.chdir(data_dir)
         with pytest.raises(SystemExit) as excinfo:
@@ -228,7 +236,9 @@ class TestMain:
             veh.main()
         return excinfo.value.code
 
-    def test_discrepancy_prints_report_and_exits_one(self, template_dir, data_dir, monkeypatch, capsys):
+    def test_discrepancy_prints_report_and_exits_one(
+        self, template_dir, data_dir, monkeypatch, capsys
+    ):
         """A file with a missing column is listed under DISCREPANCIES; exit is 1."""
         _write_belege(data_dir, ["Name"])
         code = self._run_main(monkeypatch, data_dir, template_dir)
@@ -237,7 +247,9 @@ class TestMain:
         assert "DISCREPANCIES: belege_2020.xlsx" in out
         assert "Discrepancies found: YES" in out
 
-    def test_conforming_files_exit_zero(self, template_dir, data_dir, monkeypatch, capsys):
+    def test_conforming_files_exit_zero(
+        self, template_dir, data_dir, monkeypatch, capsys
+    ):
         """Conforming files are listed as OK and the exit status is 0."""
         _write_belege(data_dir, ["Name", "Vorname", "Geburt"])
         code = self._run_main(monkeypatch, data_dir, template_dir)

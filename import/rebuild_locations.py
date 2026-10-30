@@ -164,7 +164,10 @@ def read_existing_workbook(path: Path) -> tuple[list[str], dict[str, dict]]:
     """
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     sheet = workbook.active
-    headers = [clean_value(sheet.cell(1, column).value) for column in range(1, sheet.max_column + 1)]
+    headers = [
+        clean_value(sheet.cell(1, column).value)
+        for column in range(1, sheet.max_column + 1)
+    ]
     records = {}
     for values in sheet.iter_rows(min_row=2, values_only=True):
         record = {header: value for header, value in zip(headers, values)}
@@ -197,6 +200,75 @@ def _add_url(urls: dict[str, str], value: str) -> None:
             urls[host] = url
 
 
+def _read_chronotopi_frame(path: Path, sheet_name: str) -> pd.DataFrame | None:
+    """Return the place rows of one chronotopi sheet, or None when it is not usable.
+
+    A usable sheet has an ``event_label`` header within the first 12 rows and a
+    ``place_name`` column. The caller skips sheets that fail either check.
+    """
+    header = _header_row(path, sheet_name)
+    if header is None:
+        return None
+    frame = pd.read_excel(path, sheet_name=sheet_name, header=header)
+    if "place_name" not in frame.columns:
+        return None
+    return frame
+
+
+def _add_chronotopi_row(sources: dict[str, SourceLocation], row: pd.Series) -> None:
+    """Merge one chronotopi place row into the entry for its location key.
+
+    Rows with no name, or with a reviewed non-location name, are ignored. The
+    entry is created from the first row seen, and later rows add coordinates,
+    identifiers, details, categories, and URLs to it.
+    """
+    name = clean_value(row.get("place_name"))
+    if not name or taxonomy_reviewed_unmapped(name):
+        return
+    key = location_key(name)
+    source = sources.setdefault(key, SourceLocation(name=name.rstrip("?").strip()))
+    coordinates = coordinate_pair(
+        clean_value(row.get("place_lat")), clean_value(row.get("place_lon"))
+    )
+    if coordinates:
+        source.direct_coordinates.append(coordinates)
+    geonames_id = extract_geonames_id(clean_value(row.get("geonames_id")))
+    if geonames_id:
+        source.geonames_ids.add(geonames_id)
+    wikidata_id = clean_value(row.get("wikidata_qid")) or None
+    if wikidata_id:
+        source.wikidata_ids.add(wikidata_id)
+    detail = clean_value(row.get("place_detail"))
+    if detail:
+        source.details.add(detail.rstrip("?").strip())
+    category = clean_value(row.get("place_category"))
+    if category:
+        source.categories.update(
+            part.strip() for part in category.splitlines() if part.strip()
+        )
+    _add_url(source.urls, clean_value(row.get("external_links")))
+
+
+def _read_chronotopi_workbook(path: Path, sources: dict[str, SourceLocation]) -> None:
+    """Add the place rows of every usable sheet in one chronotopi workbook.
+
+    A workbook that cannot be opened is skipped without a message. Sheets whose
+    names start with an underscore are skipped.
+    """
+    try:
+        workbook = pd.ExcelFile(path)
+    except Exception:
+        return
+    for sheet_name in workbook.sheet_names:
+        if sheet_name.startswith("_"):
+            continue
+        frame = _read_chronotopi_frame(path, sheet_name)
+        if frame is None:
+            continue
+        for _, row in frame.iterrows():
+            _add_chronotopi_row(sources, row)
+
+
 def read_chronotopi_sources(data_root: Path) -> dict[str, SourceLocation]:
     """Collect coordinates, identifiers, context, and URLs from chronotopi.
 
@@ -210,41 +282,7 @@ def read_chronotopi_sources(data_root: Path) -> dict[str, SourceLocation]:
     """
     sources: dict[str, SourceLocation] = {}
     for path in sorted(data_root.rglob("*chronotop*.xlsx")):
-        try:
-            workbook = pd.ExcelFile(path)
-        except Exception:
-            continue
-        for sheet_name in workbook.sheet_names:
-            if sheet_name.startswith("_"):
-                continue
-            header = _header_row(path, sheet_name)
-            if header is None:
-                continue
-            frame = pd.read_excel(path, sheet_name=sheet_name, header=header)
-            if "place_name" not in frame.columns:
-                continue
-            for _, row in frame.iterrows():
-                name = clean_value(row.get("place_name"))
-                if not name or taxonomy_reviewed_unmapped(name):
-                    continue
-                key = location_key(name)
-                source = sources.setdefault(key, SourceLocation(name=name.rstrip("?").strip()))
-                coordinates = coordinate_pair(clean_value(row.get("place_lat")), clean_value(row.get("place_lon")))
-                if coordinates:
-                    source.direct_coordinates.append(coordinates)
-                geonames_id = extract_geonames_id(clean_value(row.get("geonames_id")))
-                if geonames_id:
-                    source.geonames_ids.add(geonames_id)
-                wikidata_id = clean_value(row.get("wikidata_qid")) or None
-                if wikidata_id:
-                    source.wikidata_ids.add(wikidata_id)
-                detail = clean_value(row.get("place_detail"))
-                if detail:
-                    source.details.add(detail.rstrip("?").strip())
-                category = clean_value(row.get("place_category"))
-                if category:
-                    source.categories.update(part.strip() for part in category.splitlines() if part.strip())
-                _add_url(source.urls, clean_value(row.get("external_links")))
+        _read_chronotopi_workbook(path, sources)
     return sources
 
 
@@ -266,7 +304,7 @@ def read_metadata_sources(data_root: Path) -> dict[str, SourceLocation]:
             record = read_person_record(path)
         except Exception:
             continue
-        birth_place = record.get("birth_place") or {}
+        birth_place = record.birth_place
         name = clean_value(birth_place.get("name"))
         if not name or taxonomy_reviewed_unmapped(name):
             continue
@@ -279,11 +317,17 @@ def read_metadata_sources(data_root: Path) -> dict[str, SourceLocation]:
         wikidata_id = clean_value(birth_place.get("wikidata_id"))
         if wikidata_id:
             source.wikidata_ids.add(wikidata_id)
-        source.details.update(clean_value(region) for region in birth_place.get("regions", []) if clean_value(region))
+        source.details.update(
+            clean_value(region)
+            for region in birth_place.get("regions", [])
+            if clean_value(region)
+        )
     return sources
 
 
-def merge_source_maps(target: dict[str, SourceLocation], extra: dict[str, SourceLocation]) -> None:
+def merge_source_maps(
+    target: dict[str, SourceLocation], extra: dict[str, SourceLocation]
+) -> None:
     """Merge source evidence from another import source into the location map.
 
     ``target`` is changed in place, and nothing is returned. A key that is new
@@ -306,7 +350,9 @@ def merge_source_maps(target: dict[str, SourceLocation], extra: dict[str, Source
         current.urls.update(source.urls)
 
 
-def merge_sources(headers: list[str], existing: dict[str, dict], sources: dict[str, SourceLocation]) -> dict[str, dict]:
+def merge_sources(
+    headers: list[str], existing: dict[str, dict], sources: dict[str, SourceLocation]
+) -> dict[str, dict]:
     """Union existing workbook metadata with chronotopi source evidence.
 
     Returns a new mapping from location key to row dict; the input rows are
@@ -323,9 +369,13 @@ def merge_sources(headers: list[str], existing: dict[str, dict], sources: dict[s
         if not clean_value(record.get("location")):
             record["location"] = source.name
         if source.geonames_ids and not clean_value(record.get("www.geonames.org")):
-            record["www.geonames.org"] = f"https://www.geonames.org/{sorted(source.geonames_ids)[0]}"
+            record["www.geonames.org"] = (
+                f"https://www.geonames.org/{sorted(source.geonames_ids)[0]}"
+            )
         if source.wikidata_ids and not clean_value(record.get("www.wikidata.org")):
-            record["www.wikidata.org"] = f"https://www.wikidata.org/wiki/{sorted(source.wikidata_ids)[0]}"
+            record["www.wikidata.org"] = (
+                f"https://www.wikidata.org/wiki/{sorted(source.wikidata_ids)[0]}"
+            )
         for host, url in source.urls.items():
             if host not in record or not clean_value(record.get(host)):
                 record[host] = url
@@ -391,11 +441,15 @@ def choose_direct_coordinates(source: SourceLocation) -> tuple[float, float] | N
     """
     if not source.direct_coordinates:
         return None
-    rounded = Counter((round(lat, 6), round(lon, 6)) for lat, lon in source.direct_coordinates)
+    rounded = Counter(
+        (round(lat, 6), round(lon, 6)) for lat, lon in source.direct_coordinates
+    )
     return rounded.most_common(1)[0][0]
 
 
-def source_ids(record: dict, source: SourceLocation | None) -> tuple[str | None, str | None]:
+def source_ids(
+    record: dict, source: SourceLocation | None
+) -> tuple[str | None, str | None]:
     """Return the GeoNames and Wikidata IDs to try for a location.
 
     IDs already in the workbook's ``www.geonames.org`` and ``www.wikidata.org``
@@ -414,7 +468,10 @@ def source_ids(record: dict, source: SourceLocation | None) -> tuple[str | None,
 
 
 def build_query(
-    name: str, source: SourceLocation | None, record: dict, geo_paths: dict[str, tuple[str, ...]] | None = None
+    name: str,
+    source: SourceLocation | None,
+    record: dict,
+    geo_paths: dict[str, tuple[str, ...]] | None = None,
 ) -> str:
     """Build the geocoder query for a location, adding context when available.
 
@@ -433,7 +490,9 @@ def build_query(
         normalized_name = _label_key(name)
         if normalized_name in geo_paths:
             return name
-    context = next(iter(sorted(source.details)), "") if source and source.details else ""
+    context = (
+        next(iter(sorted(source.details)), "") if source and source.details else ""
+    )
     if context and len(context) < 80 and not context.startswith("http"):
         return f"{name}, {context}, Germany"
     existing_parent = clean_value(record.get("super_region"))
@@ -442,7 +501,9 @@ def build_query(
     return name
 
 
-def geocode_nominatim(query: str, *, request_get: Callable = requests.get, delay: float = 1.1):
+def geocode_nominatim(
+    query: str, *, request_get: Callable = requests.get, delay: float = 1.1
+):
     """Geocode a query with Nominatim and return coordinates and address parts.
 
     This is the external OpenStreetMap geocoder. ``resolve_coordinates`` calls
@@ -475,7 +536,10 @@ def geocode_nominatim(query: str, *, request_get: Callable = requests.get, delay
 
 
 def reverse_geocode_nominatim(
-    coordinates: tuple[float, float], *, request_get: Callable = requests.get, delay: float = 1.1
+    coordinates: tuple[float, float],
+    *,
+    request_get: Callable = requests.get,
+    delay: float = 1.1,
 ):
     """Reverse-geocode coordinates to recover city/country containment.
 
@@ -489,7 +553,12 @@ def reverse_geocode_nominatim(
     latitude, longitude = coordinates
     response = request_get(
         "https://nominatim.openstreetmap.org/reverse",
-        params={"format": "jsonv2", "addressdetails": 1, "lat": latitude, "lon": longitude},
+        params={
+            "format": "jsonv2",
+            "addressdetails": 1,
+            "lat": latitude,
+            "lon": longitude,
+        },
         headers={"User-Agent": "memorymap-toolkit/1.0"},
         timeout=20,
     )
@@ -498,15 +567,102 @@ def reverse_geocode_nominatim(
     return response.json().get("address", {})
 
 
+@dataclass(frozen=True)
+class Geocoders:
+    """Bundle the external geocoders used by the rebuild.
+
+    ``own_geocoder`` is the local geocoder, ``nominatim`` geocodes a query to
+    coordinates and an address, and ``reverse_nominatim`` maps coordinates to
+    an address. The defaults are the live services. Tests pass replacements.
+    """
+
+    own_geocoder: Callable = query_geocoder
+    nominatim: Callable = geocode_nominatim
+    reverse_nominatim: Callable = reverse_geocode_nominatim
+
+
+DEFAULT_GEOCODERS = Geocoders()
+
+
+@dataclass(frozen=True)
+class GeocodeResult:
+    """Coordinates for one location and the source that supplied them.
+
+    ``coordinates`` is the ``(lat, lon)`` pair. ``provenance`` is the label that
+    ends up in ``coordinate_source``, such as ``own-geocoder``, ``nominatim``,
+    ``geonames``, or ``wikidata``. ``address`` is the Nominatim address
+    dictionary, and it is empty for the other sources.
+    """
+
+    coordinates: tuple[float, float]
+    provenance: str
+    address: dict = field(default_factory=dict)
+
+
+def _geocode_query(query: str, geocoders: Geocoders) -> GeocodeResult | None:
+    """Try the local geocoder, then Nominatim, for one query.
+
+    Returns a ``GeocodeResult``, or None when neither geocoder gives valid
+    coordinates.
+    """
+    own = geocoders.own_geocoder(query)
+    pair = coordinate_pair(own.get("lat"), own.get("long")) if own else None
+    if pair:
+        return GeocodeResult(pair, "own-geocoder")
+    result = geocoders.nominatim(query)
+    if result:
+        return GeocodeResult(
+            result["coordinates"], "nominatim", result.get("address", {})
+        )
+    return None
+
+
+def _lookup_coordinates(lookup: Callable, url: str) -> tuple[float, float] | None:
+    """Return valid coordinates from a GeoNames or Wikidata lookup, or None.
+
+    An exception raised by ``lookup`` is ignored, so a failed lookup falls
+    through to the next source.
+    """
+    try:
+        coordinates = lookup(url)
+    except Exception:
+        coordinates = None
+    if not coordinates:
+        return None
+    return coordinate_pair(coordinates.get("lat"), coordinates.get("long"))
+
+
+def _identifier_coordinates(
+    geonames_id: str | None, wikidata_id: str | None
+) -> GeocodeResult | None:
+    """Look up coordinates by GeoNames ID, then by Wikidata ID.
+
+    Returns a ``GeocodeResult`` labelled ``geonames`` or ``wikidata``, or None
+    when neither lookup gives valid coordinates.
+    """
+    if geonames_id:
+        pair = _lookup_coordinates(
+            extract_geonames_coordinates, f"https://www.geonames.org/{geonames_id}"
+        )
+        if pair:
+            return GeocodeResult(pair, "geonames")
+    if wikidata_id:
+        pair = _lookup_coordinates(
+            extract_wikidata_coordinates, f"https://www.wikidata.org/wiki/{wikidata_id}"
+        )
+        if pair:
+            return GeocodeResult(pair, "wikidata")
+    return None
+
+
 def resolve_coordinates(
     name: str,
     record: dict,
     source: SourceLocation | None,
     *,
-    own_geocoder: Callable = query_geocoder,
-    nominatim: Callable = geocode_nominatim,
+    geocoders: Geocoders = DEFAULT_GEOCODERS,
     geo_paths: dict[str, tuple[str, ...]] | None = None,
-) -> tuple[tuple[float, float], str, dict]:
+) -> GeocodeResult:
     """Resolve coordinates in source-priority order and return provenance.
 
     Direct and identifier-based sources come before the network geocoders,
@@ -514,13 +670,14 @@ def resolve_coordinates(
     (chronotopi, or metadati birth places); for a reviewed query override, the
     local geocoder and then Nominatim; GeoNames and Wikidata by the IDs from
     ``source_ids``; then the local geocoder and Nominatim with the query from
-    ``build_query``. A failed GeoNames or Wikidata lookup is ignored. The
-    function writes no files.
+    ``build_query``. ``geocoders`` supplies the two geocoders. A failed GeoNames
+    or Wikidata lookup is ignored. The function writes no files.
 
     Returns:
-        The ``(lat, lon)`` pair, the provenance label for ``coordinate_source``
-        (``chronotopi`` for any direct source coordinates, otherwise
-        ``own-geocoder``, ``nominatim``, ``geonames``, or ``wikidata``), and the
+        A ``GeocodeResult``. Its ``coordinates`` are the ``(lat, lon)`` pair, and
+        its ``provenance`` is the label for ``coordinate_source``: ``chronotopi``
+        for any direct source coordinates, otherwise ``own-geocoder``,
+        ``nominatim``, ``geonames``, or ``wikidata``. Its ``address`` is the
         Nominatim address dictionary, which is empty unless Nominatim supplied
         the coordinates.
 
@@ -529,50 +686,22 @@ def resolve_coordinates(
     """
     direct = choose_direct_coordinates(source) if source else None
     if direct:
-        return direct, "chronotopi", {}
+        return GeocodeResult(direct, "chronotopi")
 
     query = build_query(name, source, record, geo_paths)
     if taxonomy_query_override(name) is not None:
-        own = own_geocoder(query)
-        if own:
-            pair = coordinate_pair(own.get("lat"), own.get("long"))
-            if pair:
-                return pair, "own-geocoder", {}
-        result = nominatim(query)
-        if result:
-            return result["coordinates"], "nominatim", result.get("address", {})
+        found = _geocode_query(query, geocoders)
+        if found:
+            return found
 
     geonames_id, wikidata_id = source_ids(record, source)
-    if geonames_id:
-        url = f"https://www.geonames.org/{geonames_id}"
-        try:
-            coordinates = extract_geonames_coordinates(url)
-        except Exception:
-            coordinates = None
-        if coordinates:
-            pair = coordinate_pair(coordinates.get("lat"), coordinates.get("long"))
-            if pair:
-                return pair, "geonames", {}
-    if wikidata_id:
-        url = f"https://www.wikidata.org/wiki/{wikidata_id}"
-        try:
-            coordinates = extract_wikidata_coordinates(url)
-        except Exception:
-            coordinates = None
-        if coordinates:
-            pair = coordinate_pair(coordinates.get("lat"), coordinates.get("long"))
-            if pair:
-                return pair, "wikidata", {}
+    found = _identifier_coordinates(geonames_id, wikidata_id)
+    if found:
+        return found
 
-    own = own_geocoder(query)
-    if own:
-        pair = coordinate_pair(own.get("lat"), own.get("long"))
-        if pair:
-            return pair, "own-geocoder", {}
-
-    result = nominatim(query)
-    if result:
-        return result["coordinates"], "nominatim", result.get("address", {})
+    found = _geocode_query(query, geocoders)
+    if found:
+        return found
     raise RuntimeError(f"No coordinates found for {name!r} using {query!r}")
 
 
@@ -613,12 +742,54 @@ def _geo_path_for(label: str, geo_paths: dict[str, tuple[str, ...]]):
         return path
     latin_key = latinize_text(label).casefold()
     return next(
-        (path for candidate, path in geo_paths.items() if latinize_text(candidate).casefold() == latin_key), None
+        (
+            path
+            for candidate, path in geo_paths.items()
+            if latinize_text(candidate).casefold() == latin_key
+        ),
+        None,
     )
 
 
+def _first_geo_path(
+    candidates: list[str], geo_paths: dict[str, tuple[str, ...]]
+) -> str | None:
+    """Return the joined GO path of the first candidate that has one, or None.
+
+    Each candidate is resolved through ``taxonomy_alias`` before the lookup.
+    Empty candidates are not skipped here, so callers filter them when needed.
+    """
+    for candidate in candidates:
+        path = _geo_path_for(taxonomy_alias(candidate), geo_paths)
+        if path:
+            return " > ".join(path)
+    return None
+
+
+def _context_candidates(source: SourceLocation | None, record: dict) -> list[str]:
+    """Return source details, then the existing ``super_region``, as candidates."""
+    candidates = list(source.details) if source else []
+    existing_parent = clean_value(record.get("super_region"))
+    if existing_parent:
+        candidates.append(existing_parent)
+    return candidates
+
+
+def _address_names(address: dict) -> list[str]:
+    """Return the non-empty city, town, village, municipality, state, and country.
+
+    The order matches the order in which ``wider_region_for`` tries them.
+    """
+    keys = ("city", "town", "village", "municipality", "state", "country")
+    return [value for value in (address.get(key) for key in keys) if value]
+
+
 def wider_region_for(
-    name: str, record: dict, source: SourceLocation | None, geo_paths: dict[str, tuple[str, ...]], address: dict
+    name: str,
+    record: dict,
+    source: SourceLocation | None,
+    geo_paths: dict[str, tuple[str, ...]],
+    address: dict,
 ) -> str:
     """Return broad-to-nearest containment for a location row.
 
@@ -636,41 +807,25 @@ def wider_region_for(
         return " > ".join(exact)
 
     normalized_name = _label_key(name)
-    embedded_candidates = [(label, path) for label, path in geo_paths.items() if label and label in normalized_name]
+    embedded_candidates = [
+        (label, path)
+        for label, path in geo_paths.items()
+        if label and label in normalized_name
+    ]
     embedded = max(embedded_candidates, key=lambda item: len(item[0]), default=None)
     if embedded:
         return " > ".join(embedded[1])
 
-    context_candidates = []
-    if source:
-        context_candidates.extend(source.details)
-    existing_parent = clean_value(record.get("super_region"))
-    if existing_parent:
-        context_candidates.append(existing_parent)
-    for candidate in context_candidates:
-        alias = taxonomy_alias(candidate)
-        path = _geo_path_for(alias, geo_paths)
-        if path:
-            return " > ".join(path)
+    found = _first_geo_path(_context_candidates(source, record), geo_paths)
+    if found is not None:
+        return found
 
-    address_names = [
-        address.get("city"),
-        address.get("town"),
-        address.get("village"),
-        address.get("municipality"),
-        address.get("state"),
-        address.get("country"),
-    ]
-    for candidate in address_names:
-        if not candidate:
-            continue
-        alias = taxonomy_alias(candidate)
-        path = _geo_path_for(alias, geo_paths)
-        if path:
-            return " > ".join(path)
-    values = [value for value in address_names if value]
-    if values:
-        return " > ".join(["GO – geographischer Ort", *reversed(values)])
+    names = _address_names(address)
+    found = _first_geo_path(names, geo_paths)
+    if found is not None:
+        return found
+    if names:
+        return " > ".join(["GO – geographischer Ort", *reversed(names)])
     return ""
 
 
@@ -680,9 +835,7 @@ def rebuild_workbook(
     data_root: Path = DEFAULT_WORKBOOKS_ROOT,
     taxonomy_path: Path = DEFAULT_TAXONOMY,
     *,
-    own_geocoder: Callable = query_geocoder,
-    nominatim: Callable = geocode_nominatim,
-    reverse_nominatim: Callable = reverse_geocode_nominatim,
+    geocoders: Geocoders = DEFAULT_GEOCODERS,
 ) -> dict[str, int]:
     """Rebuild the workbook and raise if any retained row lacks coordinates.
 
@@ -692,7 +845,7 @@ def rebuild_workbook(
     written to ``output_path`` as one sheet named ``locations``. The default
     output is the input path, so the file is overwritten. The existing rows are
     read into memory before the file is saved. Network calls go through the
-    keyword arguments and the GeoNames and Wikidata helpers. Nothing is sent to
+    ``geocoders`` and the GeoNames and Wikidata helpers. Nothing is sent to
     the Memory Map API.
 
     Returns:
@@ -717,21 +870,26 @@ def rebuild_workbook(
     output_rows = []
     dropped = 0
     source_counts = Counter()
-    for key in sorted(merged, key=lambda item: clean_value(merged[item].get("location")).casefold()):
+    for key in sorted(
+        merged, key=lambda item: clean_value(merged[item].get("location")).casefold()
+    ):
         record = merged[key]
         name = clean_value(record.get("location"))
         if not name or taxonomy_reviewed_unmapped(name):
             dropped += 1
             continue
         source = sources.get(key)
-        coordinates, coordinate_source, address = resolve_coordinates(
-            name, record, source, own_geocoder=own_geocoder, nominatim=nominatim, geo_paths=geo_paths
+        resolved = resolve_coordinates(
+            name, record, source, geocoders=geocoders, geo_paths=geo_paths
         )
+        coordinates = resolved.coordinates
+        coordinate_source = resolved.provenance
+        address = resolved.address
         record["lat"], record["long"] = coordinates
         record["bag_of_words"] = " ".join(sorted(tokenize_location(name)))
         if not wider_region_for(name, record, source, geo_paths, address):
             try:
-                address = reverse_nominatim(coordinates)
+                address = geocoders.reverse_nominatim(coordinates)
             except Exception:
                 address = {}
         wider = wider_region_for(name, record, source, geo_paths, address)
@@ -743,8 +901,12 @@ def rebuild_workbook(
         output_rows.append(record)
         source_counts[coordinate_source] += 1
 
-    if not output_rows or any(not coordinate_pair(row.get("lat"), row.get("long")) for row in output_rows):
-        raise RuntimeError("Rebuilt workbook still contains rows without valid coordinates")
+    if not output_rows or any(
+        not coordinate_pair(row.get("lat"), row.get("long")) for row in output_rows
+    ):
+        raise RuntimeError(
+            "Rebuilt workbook still contains rows without valid coordinates"
+        )
 
     workbook = openpyxl.Workbook()
     sheet = workbook.active

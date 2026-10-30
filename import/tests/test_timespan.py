@@ -9,7 +9,13 @@ from datetime import date
 
 import pytest
 
-from timespan import NAMED_PERIODS, Timespan, parse_date, parse_date_range, parse_timespan
+from timespan import (
+    NAMED_PERIODS,
+    Timespan,
+    parse_date,
+    parse_date_range,
+    parse_timespan,
+)
 
 
 def _bounds(span):
@@ -168,7 +174,10 @@ class TestParseDateRange:
         """A range returns its start, and a year-only end falls on 1 January."""
         assert parse_date_range(raw) == expected
 
-    @pytest.mark.parametrize(("raw", "expected"), [("19.6.1922", ("1922-06-19", None)), ("1942", ("1942-01-01", None))])
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [("19.6.1922", ("1922-06-19", None)), ("1942", ("1942-01-01", None))],
+    )
     def test_single_date_has_no_end(self, raw, expected):
         """A single date returns its start and None, since no end is implied."""
         assert parse_date_range(raw) == expected

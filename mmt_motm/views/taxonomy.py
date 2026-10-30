@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
+from loguru import logger
 
 from ..models import Concept, LocationPoint, Person
 from ..person_identity import (
@@ -81,6 +82,7 @@ def _build_concept_taxonomy_tree(language_code):
                 matches[0].taxonomy_people.append(person)
             else:
                 # Ambiguous or already-claimed leaf: keep the person visible on the root.
+                logger.warning(f"Prson not preexisting. Appending: {person}")
                 unmatched_people.append(person)
         personae_root.taxonomy_people = unmatched_people
     go_root = next(
