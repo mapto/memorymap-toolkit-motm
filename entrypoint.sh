@@ -1,4 +1,11 @@
 #!/bin/bash
+set -e
+
+if [ "$(id -u)" -eq 0 ]; then
+    mkdir -p /app/static /app/locale
+    chmod -R a+rwX /app/static /app/locale
+    exec gosu appuser /bin/bash "$0" "$@"
+fi
 
 # Default to production; development sets DJANGO_SETTINGS_MODULE to the local settings.
 export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-memorymap_toolkit.settings.production}"

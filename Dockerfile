@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # trixie libgdal36 libgeos-c1t64 libproj25 \
     libgdal32 libgeos-c1v5 libproj25 \
     gettext \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /install /usr/local
@@ -33,15 +34,19 @@ COPY --from=build /install /usr/local
 WORKDIR /app
 COPY . /app
 
-# Non-root user
-RUN useradd -u 5678 -ms /bin/bash appuser && chown -R appuser /app
-USER appuser
-
 # Create folders
-RUN mkdir -p static media logs backups
+RUN useradd -u 5678 -ms /bin/bash appuser \
+    && mkdir -p /app/static /app/locale /app/media /app/logs /app/backups \
+    && chmod 0755 /app/entrypoint.sh \
+    && chown -R appuser:appuser /app
 
 # Copy secret settings
-RUN cp memorymap_toolkit/settings/secret_settings_template.py memorymap_toolkit/settings/secret_settings.py
+RUN cp memorymap_toolkit/settings/secret_settings_template.py memorymap_toolkit/settings/secret_settings.py \
+    && chown appuser:appuser memorymap_toolkit/settings/secret_settings.py
+
+USER root
+
+ENTRYPOINT ["/app/entrypoint.sh"]
 
 # Start command
 CMD ["python3", "manage.py", "runserver", "0.0.0.0:8000"]
