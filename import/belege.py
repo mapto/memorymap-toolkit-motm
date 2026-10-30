@@ -233,7 +233,11 @@ def resolve_people_mentioned(
     Interview's interviewee via ``interviewee_map``. Other role labels
     (mother, father, ...) have no Person record and are dropped.
     """
-    tokens = [token.strip() for token in mentioned.replace("\n", ",").split(",") if token.strip()]
+    tokens = [
+        token.strip()
+        for token in mentioned.replace("\n", ",").split(",")
+        if token.strip()
+    ]
     if not tokens:
         return None
     person_id = person_map.get(tokens[0])

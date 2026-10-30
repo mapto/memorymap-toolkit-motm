@@ -34,17 +34,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-os.environ.setdefault(
-    "DJANGO_SETTINGS_MODULE", "memorymap_toolkit.settings.production"
-)
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "memorymap_toolkit.settings.production")
 
-import django  # noqa: E402
+import django  # noqa: E402  # ty: ignore[unresolved-import]
 
 django.setup()
 
-from django.conf import settings  # noqa: E402
+from django.conf import settings  # noqa: E402  # ty: ignore[unresolved-import]
 
-from mmt_motm.models import Concept, Event  # noqa: E402
+from mmt_motm.models import Concept, Event  # noqa: E402  # ty: ignore[unresolved-import]
 
 
 CATALOGS = {
@@ -141,7 +139,9 @@ def header(path: Path, domain: str, language: str) -> list[str]:
     return ['msgid ""', 'msgstr ""'] + [po_value(value) for value in metadata]
 
 
-def model_translations(model, field: str) -> tuple[list[int], dict[int, dict[str, str]]]:
+def model_translations(
+    model, field: str
+) -> tuple[list[int], dict[int, dict[str, str]]]:
     """Return model IDs and their actual Parler rows without fallback values."""
     translation_model = model._parler_meta.root_model
     translations: dict[int, dict[str, str]] = defaultdict(dict)
@@ -192,8 +192,7 @@ def synchronize_catalog(
         for language in languages
     }
     existing = {
-        language: read_catalog(path, context_prefix)
-        for language, path in paths.items()
+        language: read_catalog(path, context_prefix) for language, path in paths.items()
     }
 
     entries_by_language = {language: {} for language in languages}

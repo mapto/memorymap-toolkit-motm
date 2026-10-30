@@ -142,9 +142,7 @@ def test_resolve_people_mentioned_falls_back_to_interviewee_for_self_label():
     interviewee_map = {"I-001": 99}
 
     assert (
-        belege.resolve_people_mentioned(
-            row, "I-001_self", person_map, interviewee_map
-        )
+        belege.resolve_people_mentioned(row, "I-001_self", person_map, interviewee_map)
         == 99
     )
     assert (
@@ -154,9 +152,7 @@ def test_resolve_people_mentioned_falls_back_to_interviewee_for_self_label():
         is None
     )
     assert (
-        belege.resolve_people_mentioned(
-            row, "P-MENTIONED", person_map, interviewee_map
-        )
+        belege.resolve_people_mentioned(row, "P-MENTIONED", person_map, interviewee_map)
         == 11
     )
 
@@ -221,7 +217,6 @@ def test_resolve_priority_maps_classification_colors_case_insensitively():
     assert belege.resolve_priority(" ohne ") == 3
     assert belege.resolve_priority("unknown") is None
     assert belege.resolve_priority(None) is None
-
 
 
 def test_import_belege_creates_and_links_interview_from_quelle(tmp_path, monkeypatch):
