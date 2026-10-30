@@ -8,13 +8,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgdal-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Upgrade pip & setuptools
-# RUN python3 -m pip install --upgrade pip "setuptools<60" wheel
+# Install uv (pinned version)
+COPY --from=ghcr.io/astral-sh/uv:0.12.21 /uv /uvx /bin/
 
-# Install app requirements
-COPY requirements.txt /tmp/requirements.txt
-#RUN python3 -m pip install  --no-cache-dir --prefix=/install -r /tmp/requirements.txt
-RUN pip install  --no-cache-dir --prefix=/install -r /tmp/requirements.txt
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
+
+# The venv lives outside /app so the dev bind mount (.:/app) cannot hide it.
+# --seed keeps pip available for the debugger bootstrap in docker-compose.debug.yml.
+RUN uv venv --seed /opt/venv
+
+# Install locked app dependencies (the project itself is not packaged)
+WORKDIR /app
+COPY pyproject.toml uv.lock /app/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-install-project --inexact
 
 
 
@@ -28,7 +38,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gosu \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /install /usr/local
+# Virtualenv from the build stage (same base image, so the interpreter path matches)
+COPY --from=build /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
     
 # App setup
 WORKDIR /app

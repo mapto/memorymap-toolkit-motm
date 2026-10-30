@@ -41,20 +41,19 @@ sudo apt update
 sudo apt install python3-pip python3-venv postgresql postgresql-contrib postgis python3-dev libpq-dev memcached apache2 libapache2-mod-wsgi-py3
 ```
 
-### 2. Create a New Python Environment
+### 2. Install uv
 
-```bash
-mkdir venv
-python3 -m venv venv/memorymap-toolkit
-source venv/memorymap-toolkit/bin/activate
-```
+The Memory Map Toolkit uses [uv](https://docs.astral.sh/uv/) to manage Python and its dependencies.
 
 ### 3. Download the Memory Map Toolkit and Install the Required Python Libraries
 ```bash
-git clone https://github.com/memorymapper/memorymap-toolkit.git
+git clone https://github.com/mapto/memorymap-toolkit-motm.git
 cd memorymap-toolkit
-pip install -r requirements.txt
+uv sync --locked
+source .venv/bin/activate
 ```
+
+`uv sync` creates the `.venv` virtualenv, downloads Python 3.11 if needed, and installs the exact versions in `uv.lock`. The `python manage.py` commands below assume the virtualenv is active; alternatively, prefix them with `uv run`.
 
 ### 4. Configure the Database
 ```bash
