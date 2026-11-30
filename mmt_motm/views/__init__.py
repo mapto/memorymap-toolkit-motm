@@ -32,7 +32,7 @@ from .location_views import (
     LocationMapView,
     LocationTaxonomyView,
 )
-from .person_views import PersonDetailView, PersonListView
+from .person_views import PersonDetailView, PersonListView, PersonTaxonomyView
 from .search_views import (
     concept_search,
     event_search,
@@ -44,12 +44,12 @@ from .search_views import (
 from .taxonomy import (
     _build_concept_taxonomy_tree,
     _location_point_for_concept,
-    _person_for_concept,
     _location_taxonomy_alias,
     _location_taxonomy_key,
     _location_taxonomy_match_excluded,
     _location_taxonomy_synonym_data,
     _match_location_to_go_concept,
+    _person_for_concept,
 )
 
 __all__ = [
@@ -76,6 +76,7 @@ __all__ = [
     "LocationTaxonomyView",
     "PersonDetailView",
     "PersonListView",
+    "PersonTaxonomyView",
     "PersonViewSet",
     "RelationshipTypeViewSet",
     "RelationshipViewSet",

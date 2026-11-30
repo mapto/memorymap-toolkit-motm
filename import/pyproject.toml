@@ -36,7 +36,7 @@ dependencies = [
 [tool.ruff.format]
 skip-magic-trailing-comma = true
 
-[tool.ruff.isort]
+[tool.ruff.lint.isort]
 split-on-trailing-comma=false
 
 [tool.ruff.lint]
@@ -52,6 +52,11 @@ max-branches = 12
 max-returns = 6
 max-statements = 50
 
+# Ruff has no module-length rule, so this is the pylint key (C0302). It is
+# enforced for every non-test module by tests/test_module_size.py.
+[tool.pylint.format]
+max-module-lines = 500
+
 [tool.basedpyright]
 reportUnusedCallResult = "none"
 reportImplicitStringConcatenation = "none"
@@ -63,5 +68,5 @@ root = ["."]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 # Requires the parent Django project (django, mmt_motm) at import time.
-addopts = ["--ignore=sync_translation_catalogs.py"]
+addopts = ["--doctest-modules", "--ignore=sync_translation_catalogs.py"]
 

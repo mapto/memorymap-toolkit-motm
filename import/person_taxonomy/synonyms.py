@@ -1,8 +1,8 @@
 """Loading the reviewed person synonym table.
 
 ``data/person_taxonomy_synonyms.json`` records, after manual review, how source
-spellings map to Personae labels, which chronotopi workbook belongs to which
-metadati workbook, and which unnamed relatives are which people. This module
+spellings map to Personae labels and which unnamed relatives are which people.
+This module
 parses and validates that file into a ``PersonTaxonomySynonyms``. Validation is
 strict on purpose: a bad entry stops the import with a message that names it,
 rather than being dropped silently, which would leave a spelling unmatched.
@@ -65,10 +65,6 @@ def _read_person_taxonomy_synonyms(path: str) -> PersonTaxonomySynonyms:
             )
         aliases[source_key] = target_label
 
-    metadata_by_chronotopi = {
-        Path(source).name: Path(metadata).name
-        for source, metadata in data.get("metadata_by_chronotopi", {}).items()
-    }
     metadata_relatives: dict[str, dict[str, PersonName]] = {}
     for workbook, links in data.get("metadata_relatives", {}).items():
         relative_names: dict[str, PersonName] = {}
@@ -83,7 +79,6 @@ def _read_person_taxonomy_synonyms(path: str) -> PersonTaxonomySynonyms:
         metadata_relatives[Path(workbook).name] = relative_names
     return PersonTaxonomySynonyms(
         aliases=MappingProxyType(aliases),
-        metadata_by_chronotopi=MappingProxyType(metadata_by_chronotopi),
         metadata_relatives=MappingProxyType(
             {
                 workbook: MappingProxyType(names)
@@ -94,6 +89,6 @@ def _read_person_taxonomy_synonyms(path: str) -> PersonTaxonomySynonyms:
 
 
 def load_person_taxonomy_synonyms(path=None) -> PersonTaxonomySynonyms:
-    """Load aliases, chronotopi-to-metadata associations and relative links."""
+    """Load person aliases and the reviewed metadata relative links."""
     source_path = Path(path or PERSON_TAXONOMY_SYNONYMS_PATH).resolve()
     return _read_person_taxonomy_synonyms(str(source_path))

@@ -13,7 +13,7 @@ unmapped. ``reviewed_unmapped`` lists labels that are not locations at all.
 The file is read once per process and cached. The module makes no network or
 database calls. Callers include ``taxonomy_import`` and ``rebuild_locations``
 for GO matching and geocoding, ``names`` and ``entities`` for canonical names
-and exclusions, and ``person_biography`` for aliases. ``validate_data`` parses
+and exclusions, and ``person_biography`` for aliases. ``validate`` parses
 the same file on its own and reuses ``taxonomy_label_key``.
 """
 
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
+from typing import Any, Mapping
 
 import regex as re
 
@@ -117,30 +117,40 @@ class LocationTaxonomySynonyms:
         )
 
 
+def _keyed_targets(data: Mapping[str, Any], section: str) -> dict[str, str]:
+    """Return one section keyed by ``taxonomy_label_key``, rejecting blank targets.
+
+    A blank target would turn a source label into an empty canonical name, which
+    no GO node can match. The table therefore refuses to load and names the entry.
+    """
+    keyed: dict[str, str] = {}
+    for source, target in data.get(section, {}).items():
+        if not str(target).strip():
+            raise ValueError(
+                f"Blank target for {source!r} in section {section!r} of "
+                f"{LOCATION_TAXONOMY_SYNONYMS_PATH.name}: give a GO label or "
+                "remove the entry"
+            )
+        keyed[taxonomy_label_key(source)] = target
+    return keyed
+
+
 @lru_cache(maxsize=1)
 def location_taxonomy_synonyms() -> LocationTaxonomySynonyms:
     """Load the shared reviewed location-to-GO synonym table.
 
     Reads ``LOCATION_TAXONOMY_SYNONYMS_PATH`` on the first call and returns the
     cached result afterwards. Missing sections count as empty. A missing file
-    raises ``OSError``, and malformed JSON raises ``json.JSONDecodeError``. Call
-    ``location_taxonomy_synonyms.cache_clear()`` to reload after the file changes.
+    raises ``OSError``, and malformed JSON raises ``json.JSONDecodeError``. A blank
+    target in ``aliases`` or ``canonical_parents`` raises ``ValueError`` that names
+    the entry. Call ``location_taxonomy_synonyms.cache_clear()`` to reload after the
+    file changes.
     """
     data = json.loads(LOCATION_TAXONOMY_SYNONYMS_PATH.read_text(encoding="utf-8"))
     reviewed_unmapped = data.get("reviewed_unmapped", [])
     return LocationTaxonomySynonyms(
-        aliases=MappingProxyType(
-            {
-                taxonomy_label_key(source): target
-                for source, target in data.get("aliases", {}).items()
-            }
-        ),
-        canonical_parents=MappingProxyType(
-            {
-                taxonomy_label_key(source): target
-                for source, target in data.get("canonical_parents", {}).items()
-            }
-        ),
+        aliases=MappingProxyType(_keyed_targets(data, "aliases")),
+        canonical_parents=MappingProxyType(_keyed_targets(data, "canonical_parents")),
         excluded_terms=frozenset(
             taxonomy_label_key(value) for value in data.get("excluded_contains", [])
         ),

@@ -83,8 +83,8 @@ def api_stub(monkeypatch):
         }
         return f"loc:{name}"
 
-    def fake_timespan(start, end, certainty=None):
-        calls["timespans"].append((start, end, certainty))
+    def fake_timespan(start, end, certainty=None, label=None):
+        calls["timespans"].append((start, end, certainty, label))
         return "timespan:1"
 
     def fake_concept(label):
@@ -135,6 +135,8 @@ class TestEventHelpers:
             "transport_mode": "train",
             "place_category": "alte_heimat",
             "date_label": "1933",
+            "date_start": "1933-01-01",
+            "date_end": "",
         }
 
         def resolve(label):
@@ -144,13 +146,15 @@ class TestEventHelpers:
             row,
             protagonist="Ada",
             concept_resolver=resolve,
-            time_concept_resolver=lambda label: f"time:{label}",
+            time_concept_resolver=lambda label, start, end: (
+                f"time:{label}|{start}|{end}"
+            ),
             person_concept_resolver=lambda label: f"person:{label}",
         ) == [
             "concept:birth",
             "concept:train",
             "concept:alte_heimat",
-            "time:1933",
+            "time:1933|1933-01-01|",
             "person:Ada",
         ]
 
@@ -159,18 +163,80 @@ class TestEventHelpers:
         monkeypatch.setattr(
             events,
             "get_or_create_timespan",
-            lambda start, end, certainty=None: (
-                calls.append((start, end, certainty)) or 7
+            lambda start, end, certainty=None, label=None: (
+                calls.append((start, end, certainty, label)) or 7
             ),
         )
 
         timespan_id, certainty = events.create_event_timespan(
-            {"date_start": "1933", "date_end": "", "date_certainty": "probable"}
+            {
+                "date_start": "1933",
+                "date_end": "",
+                "date_certainty": "probable",
+                "date_label": "Anfang\n1933",
+            }
         )
 
         assert timespan_id == 7
         assert certainty == "probable"
-        assert calls == [("1933-01-01", None, "probable")]
+        assert calls == [("1933-01-01", None, "probable", "Anfang 1933")]
+
+    def test_invalid_certainty_is_dropped_instead_of_sent_to_the_api(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            events,
+            "get_or_create_timespan",
+            lambda start, end, certainty=None, label=None: (
+                calls.append((start, end, certainty, label)) or 3
+            ),
+        )
+
+        timespan_id, certainty = events.create_event_timespan(
+            {
+                "date_start": "1938",
+                "date_end": "1938",
+                "date_certainty": "1938",
+                "date_label": "1938",
+            }
+        )
+
+        assert timespan_id == 3
+        assert certainty == ""
+        assert calls == [("1938-01-01", "1938-01-01", None, "1938")]
+
+    def test_named_period_keeps_row_dates_and_takes_only_the_label(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            events,
+            "get_or_create_timespan",
+            lambda start, end, certainty=None, label=None: (
+                calls.append((start, end, certainty, label)) or 9
+            ),
+        )
+
+        events.create_event_timespan(
+            {
+                "date_start": "1914-07-28",
+                "date_end": "1918-11-11",
+                "date_certainty": "probable",
+                "date_label": "1. Weltkrieg",
+            }
+        )
+
+        assert calls == [("1914-07-28", "1918-11-11", "probable", "1. Weltkrieg")]
+
+    def test_other_label_without_dates_gives_no_timespan(self, monkeypatch):
+        monkeypatch.setattr(
+            events,
+            "get_or_create_timespan",
+            lambda *args, **kwargs: pytest.fail("no timespan expected"),
+        )
+
+        timespan_id, _ = events.create_event_timespan(
+            {"date_start": "", "date_end": "", "date_label": "Anfang 1933"}
+        )
+
+        assert timespan_id is None
 
     def test_detailed_location_resolver_receives_the_full_location_label(
         self, monkeypatch
@@ -238,7 +304,7 @@ class TestCreateEventFromRowPayload:
         assert payload["lifecycle"] == "alte_heimat"
         assert payload["is_confirmed"] is True  # date_certainty == "certain"
         assert payload["timespan"] == "timespan:1"
-        assert api_stub["timespans"] == [("1921-06-15", None, "certain")]
+        assert api_stub["timespans"] == [("1921-06-15", None, "certain", "1933")]
         assert payload["end_location"] == "loc:Gießen (Marktplatz 11)"
         # start_location ("Gießen") differs from the detailed end_location
         # name ("Gießen (Marktplatz 11)"), so it is linked as a separate point.

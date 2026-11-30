@@ -10,6 +10,20 @@ If making changes, before committing, run:
 
     ./validate.sh
 
+## Data validation
+
+To report inconsistencies in the source data (headers, synonym files, people,
+places, chronotopi values, and event locations) without changing anything:
+
+    uv run python -m validate          # up to 15 findings per list
+    uv run python -m validate --all    # every finding
+
+The exit status is 1 when at least one ERROR is reported.
+
+Every source module in this folder stays within 500 lines (`max-module-lines`
+in `pyproject.toml`, enforced by `tests/test_module_size.py`). Test files are
+exempt.
+
 ## Concept translations
 
 Concept labels are stored by django-parler in PostgreSQL and are maintained

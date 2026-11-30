@@ -30,11 +30,24 @@ def _clean_place(value: Any) -> str | None:
 
     Cells that hold ``?``, ``-``, ``n/a``, ``unknown``, or a bare number are read
     as no place. Without this, a placeholder would become a place name and clash
-    with a real value. Only the first line of a multi-line cell is kept.
+    with a real value. Only the first line of a multi-line cell is kept. Trailing
+    question marks mark an uncertain place, so they are removed.
+
+    >>> _clean_place("Treblinka?")
+    'Treblinka'
+    >>> _clean_place("Wien\\nnotes")
+    'Wien'
+    >>> _clean_place("?") is None
+    True
+    >>> _clean_place("n/a") is None
+    True
+    >>> _clean_place("1944") is None
+    True
     """
     text = clean_str(value)
     place = text.splitlines()[0].strip() if text else ""
-    if not place or place.casefold() in {"?", "-", "n/a", "unknown"}:
+    place = place.rstrip("?").strip()
+    if not place or place.casefold() in {"-", "n/a", "unknown"}:
         return None
     if re.fullmatch(r"\d+(?:\.\d+)?", place):
         return None

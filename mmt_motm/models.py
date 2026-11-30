@@ -3,13 +3,15 @@ from django.template.defaultfilters import date as date_filter
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
-from .language_names import language_name
 from memorymap_toolkit.catalogs import (
     localized_concept_label,
+    localized_date_label,
     localized_event_description,
     localized_person_description,
     localized_person_field,
 )
+
+from .language_names import language_name
 
 
 class Timespan(models.Model):
@@ -24,6 +26,9 @@ class Timespan(models.Model):
 
     start = models.DateField(null=True, blank=True)
     end = models.DateField(null=True, blank=True)
+    # Source date text (the chronotopoi ``date_label``), shown instead of the
+    # formatted dates when present and translated word by word.
+    label = models.CharField(max_length=200, blank=True, default="")
     certainty = models.CharField(
         max_length=20,
         choices=CERTAINTY_CHOICES,
@@ -32,6 +37,8 @@ class Timespan(models.Model):
     )
 
     def __str__(self):
+        if self.label:
+            return localized_date_label(self.label)
         fmt = "j N Y"
         if self.start and self.end and self.start != self.end:
             return f"{date_filter(self.start, fmt)} – {date_filter(self.end, fmt)}"

@@ -3,6 +3,7 @@
 import pytest
 
 import api_client
+import api_http
 from models import Interview
 
 
@@ -30,7 +31,7 @@ def test_api_get_follows_drf_pagination(monkeypatch):
         calls.append((url, params))
         return FakeResponse(next(pages))
 
-    monkeypatch.setattr(api_client, "_retry", fake_retry)
+    monkeypatch.setattr(api_http, "_retry", fake_retry)
 
     assert api_client.api_get("persons", params={"search": "Stern"}) == [
         {"id": 1},

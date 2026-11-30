@@ -130,6 +130,21 @@ msgstr ""
 msgid "People"
 msgstr ""
 
+msgid "Persons"
+msgstr ""
+
+msgid "Individuals"
+msgstr ""
+
+msgid "Person Taxonomy"
+msgstr ""
+
+msgid "Select an entry to show its people on the map."
+msgstr ""
+
+msgid "Person profile"
+msgstr ""
+
 #: templates/mmt_map/base.html:116 templates/mmt_motm/location_list.html:6
 #: templates/mmt_motm/text_only.html:37
 msgid "Places"

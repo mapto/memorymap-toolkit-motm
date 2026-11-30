@@ -17,7 +17,7 @@ Example, as the notebook calls it::
         resolvers=EventResolvers(
             concept_resolver=taxonomy_import.resolve_concept,
             location_concept_resolver=taxonomy_import.resolve_location_exact,
-            time_concept_resolver=taxonomy_import.resolve_time_period,
+            time_concept_resolver=taxonomy_import.ensure_time_period,
             person_concept_resolver=taxonomy_import.resolve_person,
         ),
     )
@@ -43,6 +43,12 @@ from locations import get_or_create_location
 from taxonomy import parse_mmd_taxonomy  # noqa: F401
 from timespan import parse_date
 from utils import clean_str, extract_url_map
+
+# Mirrors ``Timespan.CERTAINTY_CHOICES`` in ``mmt_motm/models.py``; the API
+# rejects any other value with HTTP 400.
+CERTAINTY_CHOICES = frozenset(
+    {"certain", "estimated", "probable", "uncertain", "disputed", "unknown"}
+)
 
 
 def extract_events(row: str, events: list[str]) -> list[str]:
@@ -221,18 +227,36 @@ def create_event_timespan(row):
     """Create the event's timespan and return it with the cleaned certainty.
 
     A timespan is requested only when ``date_start`` or ``date_end`` parses as a
-    date, so an undated event gets None. The request goes through
-    ``get_or_create_timespan`` and reaches the API. The certainty is the cleaned
+    date, so an undated event gets None. The dates come only from those two
+    columns. The request goes through
+    ``get_or_create_timespan`` and reaches the API, and carries ``date_label``
+    as the label the app displays, so a row such as ``1. Weltkrieg`` keeps its
+    own ``date_start`` and ``date_end`` and is shown under that name. The
+    certainty is the cleaned, lowercased
     text of ``date_certainty``, which ``build_event_payload`` compares with
-    "certain" for ``is_confirmed``. Returns ``(timespan_id, date_certainty)``.
+    "certain" for ``is_confirmed``. A value outside ``CERTAINTY_CHOICES``, such
+    as a year typed into the wrong column, is reported and treated as blank,
+    because the API would reject the timespan with HTTP 400. Returns
+    ``(timespan_id, date_certainty)``.
     """
-    date_certainty = clean_str(row.get("date_certainty", ""))
+    date_certainty = clean_str(row.get("date_certainty", "")).lower()
+    if date_certainty and date_certainty not in CERTAINTY_CHOICES:
+        print(
+            f"  ⚠️ Ignoring invalid date_certainty {date_certainty!r} "
+            f"(date_start={row.get('date_start', '')!r}, "
+            f"date_label={row.get('date_label', '')!r})"
+        )
+        date_certainty = ""
+    date_label = " ".join(clean_str(row.get("date_label", "")).split())
     start_iso = parse_date(clean_str(row.get("date_start", "")))
     end_iso = parse_date(clean_str(row.get("date_end", "")))
     timespan_id = None
     if start_iso or end_iso:
         timespan_id = get_or_create_timespan(
-            start_iso, end_iso, certainty=date_certainty or None
+            start_iso,
+            end_iso,
+            certainty=date_certainty or None,
+            label=date_label or None,
         )
     return timespan_id, date_certainty
 
@@ -264,7 +288,11 @@ def resolve_event_concepts(
         concept_id for concept_id in (resolver(c) for c in categories) if concept_id
     ]
     if time_concept_resolver:
-        time_concept_id = time_concept_resolver(clean_str(row.get("date_label", "")))
+        time_concept_id = time_concept_resolver(
+            clean_str(row.get("date_label", "")),
+            clean_str(row.get("date_start", "")),
+            clean_str(row.get("date_end", "")),
+        )
         if time_concept_id and time_concept_id not in concept_ids:
             concept_ids.append(time_concept_id)
     if person_concept_resolver and protagonist:
@@ -299,7 +327,8 @@ class EventResolvers(NamedTuple):
     """Optional callables that map source labels to concept IDs.
 
     ``concept_resolver`` maps each category label. ``location_concept_resolver``
-    maps a location name, ``time_concept_resolver`` maps ``date_label``, and
+    maps a location name, ``time_concept_resolver`` maps ``date_label`` together
+    with the ``date_start`` and ``date_end`` cells, and
     ``person_concept_resolver`` maps the protagonist. ``None`` for
     ``concept_resolver`` falls back to ``get_or_create_concept``; ``None`` for any
     other field adds no concept of that kind.
@@ -307,7 +336,7 @@ class EventResolvers(NamedTuple):
 
     concept_resolver: Callable[[str], Any] | None = None
     location_concept_resolver: Callable[[str], Any] | None = None
-    time_concept_resolver: Callable[[str], Any] | None = None
+    time_concept_resolver: Callable[[str, str, str], Any] | None = None
     person_concept_resolver: Callable[[str], Any] | None = None
 
 

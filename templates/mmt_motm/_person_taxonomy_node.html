@@ -1,0 +1,41 @@
+{% load i18n %}
+{% if node.taxonomy_children or node.taxonomy_personae_root %}
+<li class="tree-item">
+    <details class="taxonomy-branch">
+        <summary>
+            <span class="tree-label">
+                {% if node.person_total %}
+                <a href="{% url 'index' %}?personae={{ node.pk }}">{{ node.label }}</a>
+                {% else %}
+                {{ node.label }}
+                {% endif %}
+            </span>
+        </summary>
+        <ul class="tree-list">
+            {% for child in node.taxonomy_children %}
+                {% include "mmt_motm/_person_taxonomy_node.html" with node=child %}
+            {% endfor %}
+            {% for person in node.taxonomy_people %}
+            <li class="tree-item taxonomy-person">
+                <span class="tree-label">
+                    <a href="{% url 'person_detail' person.pk %}">{{ person.family_name }}, {{ person.given_name }}</a>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </details>
+</li>
+{% else %}
+<li class="tree-item">
+    <span class="tree-label">
+        {% if node.person_total %}
+        <a href="{% url 'index' %}?personae={{ node.pk }}">{{ node.label }}</a>
+        {% else %}
+        {{ node.label }}
+        {% endif %}
+        {% for person in node.taxonomy_people %}
+        <a class="taxonomy-person-detail-link" href="{% url 'person_detail' person.pk %}" title="{% trans 'Person profile' %}"><i class="fas fa-user" aria-hidden="true"></i></a>
+        {% endfor %}
+    </span>
+</li>
+{% endif %}

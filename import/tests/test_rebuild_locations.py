@@ -5,6 +5,7 @@ from pathlib import Path
 
 import openpyxl
 
+import rebuild_geocoding
 import rebuild_locations
 from locations import LOCATION_TAXONOMY_SYNONYMS_PATH
 
@@ -14,7 +15,7 @@ def test_resolve_coordinates_prefers_chronotopi_direct_coordinates(monkeypatch):
         name="Berlin", direct_coordinates=[(52.5, 13.4)], geonames_ids={"2950159"}
     )
     monkeypatch.setattr(
-        rebuild_locations,
+        rebuild_geocoding,
         "extract_geonames_coordinates",
         lambda url: (_ for _ in ()).throw(AssertionError("GeoNames must not run")),
     )
@@ -41,7 +42,7 @@ def test_resolve_coordinates_prefers_chronotopi_direct_coordinates(monkeypatch):
 def test_resolve_coordinates_falls_through_to_geonames_then_wikidata(monkeypatch):
     source = rebuild_locations.SourceLocation(name="Berlin", geonames_ids={"2950159"})
     monkeypatch.setattr(
-        rebuild_locations,
+        rebuild_geocoding,
         "extract_geonames_coordinates",
         lambda url: {"lat": 52.5, "long": 13.4},
     )

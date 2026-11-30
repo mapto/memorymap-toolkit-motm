@@ -1,7 +1,7 @@
 """Error and value types for person taxonomy synonyms.
 
 These types are the shared vocabulary of the person import. ``PersonTaxonomyError``
-signals that source names cannot be mapped to one person. ``validate_data.py``
+signals that source names cannot be mapped to one person. ``validate``
 catches it and records it in the validation report, so one ambiguous name does
 not end the whole check. ``PersonName`` holds a reviewed name as
 ``Surname, Given``, the form Personae leaves use, and renders it as
@@ -17,6 +17,21 @@ from pathlib import Path
 from typing import Mapping
 
 from person_taxonomy.keys import person_taxonomy_key
+
+CHRONOTOPI_PREFIX = "chronotopoi"
+
+
+def metadata_workbook_name(chronotopi_source: str | Path) -> str | None:
+    """Return the metadati workbook name paired with a chronotopi workbook.
+
+    The pairing is by name: ``chronotopoi_<name>.xlsx`` corresponds to
+    ``metadati_<name>.xlsx``. The prefix is always ``chronotopoi``. Returns None
+    when the file name is not that prefix followed by a name.
+    """
+    prefix, separator, name = Path(str(chronotopi_source)).name.partition("_")
+    if prefix != CHRONOTOPI_PREFIX or not separator or not name:
+        return None
+    return f"metadati_{name}"
 
 
 class PersonTaxonomyError(ValueError):
@@ -77,7 +92,6 @@ class PersonTaxonomySynonyms:
     """
 
     aliases: Mapping[str, str]
-    metadata_by_chronotopi: Mapping[str, str]
     metadata_relatives: Mapping[str, Mapping[str, PersonName]]
 
     def canonical_label(self, value: str) -> str | None:
@@ -101,8 +115,12 @@ class PersonTaxonomySynonyms:
         return None
 
     def metadata_workbook_for(self, chronotopi_source: str | Path) -> str | None:
-        """Return the metadata workbook reviewed for a chronotopi workbook."""
-        return self.metadata_by_chronotopi.get(Path(str(chronotopi_source)).name)
+        """Return the metadati workbook paired with a chronotopi workbook.
+
+        See ``metadata_workbook_name``. The pairing does not depend on the loaded
+        JSON, so this method only delegates to it.
+        """
+        return metadata_workbook_name(chronotopi_source)
 
     def metadata_relative_name(
         self, metadata_source: str | Path | None, relation: str

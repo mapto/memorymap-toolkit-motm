@@ -25,6 +25,7 @@ router.register(r"urls", views.URLViewSet, basename="api-url")
 
 urlpatterns = [
     path("persons/", views.PersonListView.as_view(), name="person_list"),
+    path("persons/taxonomy/", views.PersonTaxonomyView.as_view(), name="person_taxonomy"),
     path("persons/<int:pk>/", views.PersonDetailView.as_view(), name="person_detail"),
     path("persons/search/", views.person_search, name="person_search"),
     path("search/", views.global_search, name="global_search"),

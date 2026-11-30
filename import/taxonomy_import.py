@@ -12,7 +12,7 @@ The chronotopi notebook calls :func:`import_taxonomy` once, after
 ``rebuild_location_workbook`` and before the location, biography, and event
 imports. It passes ``get_or_create_concept`` from :mod:`api_client` as the
 concept creator and then uses the returned :class:`TaxonomyImport`.
-``validate_data.py`` runs the same function with a counter that hands out fake
+``validate`` runs the same function with a counter that hands out fake
 IDs, so resolution can be checked without writes. This module makes no HTTP
 calls itself; every write happens inside the injected concept creator.
 """
@@ -31,8 +31,28 @@ from locations import (
 )
 from person_taxonomy import person_taxonomy_key
 from taxonomy import Taxonomy, TaxonomyError, TaxonomyNode, _extract_key, _label_key
+from timespan import cell_span, time_level
+from timespan_model import MONTH_NAMES_DE
 
 ConceptCreator = Callable[..., int | None]
+
+# Key of the Zeitangaben root node, as ``Taxonomy.concept_nodes`` builds it.
+ZEITANGABEN_ROOT = ("zeitangaben", "zeitangaben")
+
+
+def without_uncertainty(label: str) -> str:
+    """Drop the trailing question marks that mark a location as uncertain.
+
+    ``Berlin?`` names the same place as ``Berlin``; the mark only records doubt.
+    A label made only of question marks is returned unchanged.
+
+    >>> without_uncertainty("Berlin?")
+    'Berlin'
+    >>> without_uncertainty("?")
+    '?'
+    """
+    base = str(label or "").strip().rstrip("?").rstrip()
+    return base or str(label)
 
 
 @dataclass
@@ -121,6 +141,7 @@ class TaxonomyImport:
         """
         if taxonomy_match_excluded(label):
             return None
+        label = without_uncertainty(label)
         direct = self.resolve_concept(label, "GO")
         if direct is not None:
             return direct
@@ -158,6 +179,75 @@ class TaxonomyImport:
         """
         return self.resolve_concept(label, "Zeitangaben")
 
+    def ensure_time_period(
+        self, label: str, date_start: str = "", date_end: str = ""
+    ) -> int | None:
+        """Resolve a ``date_label`` under Zeitangaben, creating the concept if missing.
+
+        A label that already names a Zeitangaben node, such as ``1. Weltkrieg``,
+        gets that node, wherever it sits. Otherwise the concept is named after the
+        label and placed by the span of the ``date_start`` and ``date_end`` cells
+        (``timespan.cell_span``). A year or anything longer goes to the top level,
+        a month or run of months goes under its year, and a day or day range goes
+        under its month, which sits under its year. Missing years and months are
+        created as ``1938`` and ``Oktober 1938``; an existing short month node such
+        as ``April`` under ``1933`` is reused. Existing nodes are never moved.
+        Returns None for a blank label, a taxonomy without Zeitangaben, or a
+        label that is unknown and has no usable dates. Each distinct label gets
+        its own concept. Raises ``TaxonomyError`` when the label is ambiguous or
+        a creation returns no ID.
+        """
+        label = " ".join(label.split())
+        if not label:
+            return None
+        existing = self.resolve_time_period(label)
+        if existing is not None:
+            return existing
+        if ZEITANGABEN_ROOT not in self.ids_by_key:
+            return None
+        span = cell_span(date_start, date_end)
+        if span is None or span.start is None:
+            return None
+
+        parent_key = ZEITANGABEN_ROOT
+        level = time_level(span)
+        if level >= 2:
+            parent_key = self._ensure_time_node(parent_key, str(span.start.year))
+        if level == 3:
+            month = MONTH_NAMES_DE[span.start.month - 1]
+            parent_key = self._ensure_time_node(
+                parent_key, f"{month} {span.start.year}", short_label=month
+            )
+        return self.ids_by_key[self._ensure_time_node(parent_key, label)]
+
+    def _ensure_time_node(
+        self, parent_key: tuple[str, ...], label: str, *, short_label: str | None = None
+    ) -> tuple[str, ...]:
+        """Return the key of the Zeitangaben child ``label`` under ``parent_key``, creating it if missing.
+
+        ``short_label`` is an alternative label of an existing child, such as
+        ``April`` for ``April 1933``, which is reused instead of adding a second
+        node. A created node is recorded in ``nodes_by_key`` and ``ids_by_key``.
+        Raises ``TaxonomyError`` when ``create_concept`` returns no ID.
+        """
+        for candidate in (label, short_label):
+            if candidate is None:
+                continue
+            key = (*parent_key, _label_key(candidate))
+            if key in self.ids_by_key:
+                return key
+        key = (*parent_key, _label_key(label))
+        concept_id = self.create_concept(
+            label, parent_id=self.ids_by_key[parent_key], identity=key
+        )
+        if concept_id is None:
+            raise TaxonomyError(f"Could not create time period {label!r}")
+        self.nodes_by_key[key] = TaxonomyNode(
+            key=key, label=label, parent_key=parent_key, top_level="Zeitangaben"
+        )
+        self.ids_by_key[key] = concept_id
+        return key
+
     def resolve_location_exact(self, label: str) -> int | None:
         """Resolve only an exact or reviewed-alias GO location label.
 
@@ -166,7 +256,7 @@ class TaxonomyImport:
         in the location workbook instead, in ``wider_region`` and
         ``super_region``. Returns None for any other label. The biography and
         event imports receive this method as their location resolver, and
-        ``validate_data.py`` calls it directly.
+        ``validate`` calls it directly.
         """
         return self.resolve_location(label, allow_aliases=True, allow_embedded=False)
 
@@ -195,6 +285,7 @@ class TaxonomyImport:
         """
         if taxonomy_match_excluded(label):
             return None
+        label = without_uncertainty(label)
         resolved = self.resolve_location_exact(label)
         if resolved is not None:
             return resolved
@@ -258,7 +349,7 @@ class TaxonomyImport:
         The spelling is normalized with ``person_taxonomy_key`` and mapped
         through the reviewed ``person_aliases`` when one exists. Returns None
         for blank names and names that are not Personae concepts. Event import
-        passes each protagonist here, and ``validate_data.py`` uses it to check
+        passes each protagonist here, and ``validate`` uses it to check
         that each person sheet resolves.
         """
         key = person_taxonomy_key(label)
@@ -279,7 +370,7 @@ def import_taxonomy(
     One concept is created for each node, parents before children, and each
     child receives its parent's ID. ``create_concept`` is the only write path.
     The chronotopi notebook passes ``get_or_create_concept``, and the dry run in
-    ``validate_data.py`` passes a counter. Person aliases are checked before the
+    ``validate`` passes a counter. Person aliases are checked before the
     first call, so an invalid alias creates nothing. The injected creator keeps
     this module free of HTTP details and lets tests check ordering and parent
     IDs without a server.

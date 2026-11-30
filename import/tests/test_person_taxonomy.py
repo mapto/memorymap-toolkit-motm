@@ -48,17 +48,29 @@ def _write_metadata(
     workbook.save(path)
 
 
-def test_person_synonym_mapping_covers_current_source_workbooks():
+def test_metadata_workbook_is_paired_by_chronotopoi_name():
     synonyms = load_person_taxonomy_synonyms()
-    metadata_by_chronotopi = synonyms.metadata_by_chronotopi
 
-    assert metadata_by_chronotopi["chronotopoi_alsberg_reviewed.xlsx"] == (
-        "metadati_Alsberg.xlsx"
+    assert (
+        synonyms.metadata_workbook_for("chronotopoi_stern.xlsx")
+        == "metadati_stern.xlsx"
     )
-    assert metadata_by_chronotopi["chronotopoi_GILEAD.xlsx"] == "metadati_gilead.xlsx"
-    assert metadata_by_chronotopi["chronotopoi_josef_stern_familie_v4a.xlsx"] == (
-        "metadati_josef_stern_v4.xlsx"
+    assert (
+        synonyms.metadata_workbook_for("/data/chronotopoi_gilead.xlsx")
+        == "metadati_gilead.xlsx"
     )
+    assert (
+        synonyms.metadata_workbook_for("chronotopoi_josef_stern_v4.xlsx")
+        == "metadati_josef_stern_v4.xlsx"
+    )
+    # The pairing is case-sensitive: the name is copied as written.
+    assert (
+        synonyms.metadata_workbook_for("chronotopoi_GILEAD.xlsx")
+        == "metadati_GILEAD.xlsx"
+    )
+    assert synonyms.metadata_workbook_for("chronotopi_stern.xlsx") is None
+    assert synonyms.metadata_workbook_for("chronotopoi_") is None
+    assert synonyms.metadata_workbook_for("unrelated.xlsx") is None
     assert synonyms.aliases[person_taxonomy_key("Johanna Stern")] == (
         "Kaminka, Johanna"
     )
@@ -77,13 +89,10 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
                 "aliases": {
                     "Josef Stern": "Stern, Josef",
                     "Johanna Stern": "Kaminka, Johanna",
-                },
+                }
             }
         ),
         encoding="utf-8",
@@ -96,7 +105,7 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
         }
     )
     overview = {
-        str(tmp_path / "chronotopi_stern.xlsx"): [
+        str(tmp_path / "chronotopoi_stern.xlsx"): [
             "Josef Stern",
             "Johanna Stern",
             "_Vokabular",
@@ -132,19 +141,23 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
     )
 
 
-def test_missing_metadata_association_fails_before_taxonomy_import(tmp_path):
+def test_unpaired_chronotopi_workbooks_fail_before_taxonomy_import(tmp_path):
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
 
-    try:
+    with pytest.raises(PersonTaxonomyError, match="No metadata workbook is configured"):
+        augment_personae_taxonomy(
+            taxonomy, {"unpaired.xlsx": ["Someone Example"]}, data_root=tmp_path
+        )
+    with pytest.raises(PersonTaxonomyError, match="No metadata workbook is configured"):
+        augment_personae_taxonomy(
+            taxonomy, {"chronotopi_stern.xlsx": ["Someone Example"]}, data_root=tmp_path
+        )
+    with pytest.raises(PersonTaxonomyError, match="was not found"):
         augment_personae_taxonomy(
             taxonomy,
-            {"chronotopi_unmapped.xlsx": ["Someone Example"]},
+            {"chronotopoi_unmapped.xlsx": ["Someone Example"]},
             data_root=tmp_path,
         )
-    except ValueError as exc:
-        assert "No metadata workbook is configured" in str(exc)
-    else:
-        raise AssertionError("unmapped chronotopi workbooks must fail clearly")
 
 
 def test_existing_personae_leaf_is_nested_under_its_metadata_surname(tmp_path):
@@ -153,15 +166,7 @@ def test_existing_personae_leaf_is_nested_under_its_metadata_surname(tmp_path):
     _write_metadata(data_root / "metadati_stern.xlsx")
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
-        json.dumps(
-            {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
-                "aliases": {"Josef Stern": "Stern, Josef"},
-            }
-        ),
-        encoding="utf-8",
+        json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
     )
     taxonomy = Taxonomy(
         hierarchy={
@@ -173,7 +178,7 @@ def test_existing_personae_leaf_is_nested_under_its_metadata_surname(tmp_path):
 
     augmentation = augment_personae_taxonomy(
         taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
+        {"chronotopoi_stern.xlsx": ["Josef Stern"]},
         data_root=data_root,
         synonyms_path=synonyms_path,
     )
@@ -192,13 +197,10 @@ def test_partial_overview_ignores_unreferenced_alias_targets(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
                 "aliases": {
                     "Josef Stern": "Stern, Josef",
                     "Unselected Person": "Missing Canonical Person",
-                },
+                }
             }
         ),
         encoding="utf-8",
@@ -207,7 +209,7 @@ def test_partial_overview_ignores_unreferenced_alias_targets(tmp_path):
 
     augmentation = augment_personae_taxonomy(
         taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
+        {"chronotopoi_stern.xlsx": ["Josef Stern"]},
         data_root=data_root,
         synonyms_path=synonyms_path,
     )
@@ -233,24 +235,20 @@ def test_people_are_grouped_by_source_file_not_name_spelling(tmp_path):
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_alsberg.xlsx": "metadati_alsberg.xlsx",
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx",
-                },
                 "aliases": {
                     "Paul Avraham Alsberg": "Alsberg, Paul Avraham",
                     "Betti Keschner": "Keschner, Betti",
                     "Josef Stern": "Stern, Josef",
                     "Johanna Stern": "Kaminka, Johanna",
-                },
+                }
             }
         ),
         encoding="utf-8",
     )
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
     overview = {
-        "chronotopi_alsberg.xlsx": ["Paul Avraham Alsberg", "Betti Keschner"],
-        "chronotopi_stern.xlsx": ["Josef Stern", "Johanna Stern"],
+        "chronotopoi_alsberg.xlsx": ["Paul Avraham Alsberg", "Betti Keschner"],
+        "chronotopoi_stern.xlsx": ["Josef Stern", "Johanna Stern"],
     }
 
     augmentation = augment_personae_taxonomy(
@@ -269,8 +267,8 @@ def test_people_are_grouped_by_source_file_not_name_spelling(tmp_path):
 
     nodes_by_key = {node.key: node for node in nodes}
     for workbook_name, expected_family, sheet_names in (
-        ("chronotopi_alsberg.xlsx", "Alsberg", overview["chronotopi_alsberg.xlsx"]),
-        ("chronotopi_stern.xlsx", "Stern", overview["chronotopi_stern.xlsx"]),
+        ("chronotopoi_alsberg.xlsx", "Alsberg", overview["chronotopoi_alsberg.xlsx"]),
+        ("chronotopoi_stern.xlsx", "Stern", overview["chronotopoi_stern.xlsx"]),
     ):
         for sheet_name in sheet_names:
             canonical = aliases[person_taxonomy_key(sheet_name)]
@@ -292,21 +290,13 @@ def test_unnamed_metadata_relatives_do_not_create_placeholder_leaves(tmp_path):
     )
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text(
-        json.dumps(
-            {
-                "metadata_by_chronotopi": {
-                    "chronotopi_stern.xlsx": "metadati_stern.xlsx"
-                },
-                "aliases": {"Josef Stern": "Stern, Josef"},
-            }
-        ),
-        encoding="utf-8",
+        json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
     )
     taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
 
     augmentation = augment_personae_taxonomy(
         taxonomy,
-        {"chronotopi_stern.xlsx": ["Josef Stern"]},
+        {"chronotopoi_stern.xlsx": ["Josef Stern"]},
         data_root=data_root,
         synonyms_path=synonyms_path,
     )
@@ -388,11 +378,8 @@ def test_loaded_person_synonyms_are_read_only(tmp_path):
 
     assert synonyms.aliases[person_taxonomy_key("Josef Stern")] == "Stern, Josef"
     mutable_aliases = cast(MutableMapping[str, str], synonyms.aliases)
-    mutable_metadata = cast(MutableMapping[str, str], synonyms.metadata_by_chronotopi)
     with pytest.raises(TypeError):
         mutable_aliases["new name"] = "New, Name"
-    with pytest.raises(TypeError):
-        mutable_metadata["chronotopi_new.xlsx"] = "metadati_new.xlsx"
 
 
 def test_canonical_person_name_returns_none_when_unmapped(tmp_path, monkeypatch):

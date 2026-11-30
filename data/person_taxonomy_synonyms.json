@@ -1,10 +1,4 @@
 {
-  "metadata_by_chronotopi": {
-    "chronotopoi_alsberg_reviewed.xlsx": "metadati_Alsberg.xlsx",
-    "chronotopoi_brodsky_reviewed.xlsx": "metadati_brodsky.xlsx",
-    "chronotopoi_GILEAD.xlsx": "metadati_gilead.xlsx",
-    "chronotopoi_josef_stern_familie_v4a.xlsx": "metadati_josef_stern_v4.xlsx"
-  },
   "metadata_relatives": {
     "metadati_brodsky.xlsx": {
       "Tante 1 (Schwester der Mutter)": "Brodsky, Tante 1",

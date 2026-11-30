@@ -35,15 +35,14 @@ from pathlib import Path
 
 from docpie import docpie
 
+from concept_po import ConceptTranslationError, parse_po
 from concept_translations import (
     DEFAULT_LOCALE_ROOT,
     LANGUAGES,
     TRANSLATION_TABLE,
     Catalogs,
-    ConceptTranslationError,
     connection_from_arguments,
     fetch_concepts,
-    parse_po,
 )
 
 

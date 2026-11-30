@@ -47,7 +47,7 @@ from mmt_motm.models import (  # noqa: E402  # ty: ignore[unresolved-import]
     Event,
 )
 
-from concept_translations import CatalogEntry  # noqa: E402
+from concept_po import CatalogEntry  # noqa: E402
 
 
 class CatalogSpec(NamedTuple):

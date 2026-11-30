@@ -255,18 +255,6 @@ We **highly recommend** that you install an SSL certificate so that traffic to a
 The easiest (and cheapest) way to do this is to use LetsEncrypt and CertBot: follow the instructions at https://certbot.eff.org/lets-encrypt/ubuntufocal-apache to get started.
 
 
-## Testing
-
-The codebase has full test coverage at Model level. To run the tests:
-
-```bash
-uv run pytest
-```
-
-The test modules live in the top-level `tests/` directory.
-
-At present there is no test coverage for views, forms, or the front-end.
-
 ## Docker
 
 Docker uses a different settings file (docker-settings.py) which looks for environmental variables to connect to the database; pass the environmental variables to the container when starting it. 
@@ -281,22 +269,6 @@ Run
 
 The container should run alongside an apache/nginx container to reverse proxy and serve the static files. 
 
-## Copyright
+## Contributing to development
 
-Copyright (C) 2020 University College London
-
-d.hay@ucl.ac.uk
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
-
+See CONTRIBUTING.md

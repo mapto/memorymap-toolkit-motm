@@ -130,6 +130,21 @@ msgstr "Tassonomia"
 msgid "People"
 msgstr "Persone"
 
+msgid "Persons"
+msgstr "Persone"
+
+msgid "Individuals"
+msgstr "Individui"
+
+msgid "Person Taxonomy"
+msgstr "Tassonomia delle persone"
+
+msgid "Select an entry to show its people on the map."
+msgstr "Seleziona una voce per mostrare le sue persone sulla mappa."
+
+msgid "Person profile"
+msgstr "Scheda persona"
+
 #: templates/mmt_map/base.html:116 templates/mmt_motm/location_list.html:6
 #: templates/mmt_motm/text_only.html:37
 msgid "Places"

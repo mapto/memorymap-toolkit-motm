@@ -4,6 +4,10 @@
 {% load static %}
 {% load i18n %}
 
+{% if initial_map_selection %}
+{{ initial_map_selection|json_script:"initial-map-selection" }}
+{% endif %}
+
 <div class="row full_height iface_container">
 	<div class="col map_container" id="map">
 		<div id="year-slider" class="year-slider">
@@ -123,5 +127,13 @@ const MmtMap = {
 	pageHandler.populatePageMenu();
 	pageHandler.loadFeatureDetailFromUrlParams();
 	pageHandler.showWelcomeMessage();
+</script>
+
+<script>
+	// Select the people of a Personae taxonomy node (?personae=<pk>). Selections made before the map loads are applied by MmtMapSelection.refresh() on load.
+	const initialMapSelectionData = document.getElementById('initial-map-selection');
+	if (initialMapSelectionData && window.MmtMapSelection) {
+		window.MmtMapSelection.toggle(JSON.parse(initialMapSelectionData.textContent), true);
+	}
 </script>
 {% endblock %}

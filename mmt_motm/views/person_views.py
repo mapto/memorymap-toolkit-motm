@@ -1,10 +1,16 @@
 from django.db.models import Count, F, Q
 from django.http import HttpResponsePermanentRedirect
 from django.urls import reverse
-from django.views.generic import DetailView, ListView
+from django.utils import translation
+from django.views.generic import DetailView, ListView, TemplateView
 
 from ..models import Concept, Extraction, Person
 from ..person_identity import deduplicate_people, get_person_representative
+from .taxonomy import (
+    _build_concept_taxonomy_tree,
+    annotate_personae_totals,
+    find_personae_root,
+)
 
 
 class PersonListView(ListView):
@@ -33,6 +39,22 @@ class PersonListView(ListView):
                 )
                 .order_by("-cnt")[:3]
             )
+        return context
+
+
+class PersonTaxonomyView(TemplateView):
+    """The Personae concept branch; each node opens the map filtered to its people."""
+
+    template_name = "mmt_motm/person_taxonomy.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        language_code = translation.get_language() or "en"
+        roots, _, _ = _build_concept_taxonomy_tree(language_code)
+        personae_root = find_personae_root(roots)
+        if personae_root is not None:
+            annotate_personae_totals(personae_root)
+        context["personae_root"] = personae_root
         return context
 
 

@@ -11,7 +11,7 @@ handled in one place and the API code never sees spreadsheet cells.
 Field labels are compared as written, and source labels such as "Quelle 2 – Typ"
 are read by pattern. Unknown labels are ignored. ``read_person_record`` is the
 public entry point. Other packages call it to read workbooks without the API,
-for example ``validate_data``. This module only reads files.
+for example ``validate``. This module only reads files.
 """
 
 from __future__ import annotations

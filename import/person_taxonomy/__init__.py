@@ -21,7 +21,7 @@ The submodules are ``keys`` (normalization and placeholders), ``model`` (error
 and value types), ``synonyms`` (loading the reviewed JSON), ``names`` (lookups
 and name variants), ``hierarchy`` (Personae tree helpers), and ``augment`` (the
 merge). Underscore names are re-exported for other import modules such as
-``validate_data``; they are internal helpers, not a stable API.
+``validate``; they are internal helpers, not a stable API.
 """
 
 from person_taxonomy.augment import (
@@ -46,6 +46,7 @@ from person_taxonomy.model import (
     PersonName,
     PersonTaxonomyError,
     PersonTaxonomySynonyms,
+    metadata_workbook_name,
 )
 from person_taxonomy.names import (
     _existing_person_variants,
@@ -61,27 +62,28 @@ from person_taxonomy.synonyms import (
 )
 
 __all__ = [
-    "_NAME_PLACEHOLDERS",
-    "person_taxonomy_key",
-    "_clean_name",
-    "is_placeholder_name",
-    "PersonTaxonomyError",
-    "PersonName",
-    "PersonTaxonomySynonyms",
     "PERSON_TAXONOMY_SYNONYMS_PATH",
+    "PersonName",
+    "PersonTaxonomyError",
+    "PersonTaxonomySynonyms",
+    "PersonaeAugmentation",
+    "_NAME_PLACEHOLDERS",
+    "_SourceBranch",
+    "_clean_name",
+    "_existing_person_variants",
+    "_hierarchy_from_occurrences",
+    "_is_collective_label",
+    "_is_personae_occurrence",
+    "_metadata_name_variants",
+    "_occurrences_for",
+    "_parent_first_occurrences",
     "_read_person_taxonomy_synonyms",
+    "augment_personae_taxonomy",
+    "canonical_person_name",
+    "is_placeholder_name",
     "load_person_taxonomy_synonyms",
     "metadata_relative_name",
+    "metadata_workbook_name",
     "person_taxonomy_alias",
-    "canonical_person_name",
-    "_metadata_name_variants",
-    "_existing_person_variants",
-    "_occurrences_for",
-    "_hierarchy_from_occurrences",
-    "_parent_first_occurrences",
-    "_is_personae_occurrence",
-    "_is_collective_label",
-    "PersonaeAugmentation",
-    "_SourceBranch",
-    "augment_personae_taxonomy",
+    "person_taxonomy_key",
 ]

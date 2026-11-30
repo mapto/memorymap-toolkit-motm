@@ -39,14 +39,13 @@ from pathlib import Path
 
 from docpie import docpie
 
+from concept_po import parse_po, write_po
 from concept_translations import (
     DEFAULT_LOCALE_ROOT,
     LANGUAGES,
     bootstrap_catalogs,
     connection_from_arguments,
     fetch_concepts,
-    parse_po,
-    write_po,
 )
 
 

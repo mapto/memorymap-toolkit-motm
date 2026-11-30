@@ -54,20 +54,30 @@ _OTHER_SUBJECT_RE = re.compile(
 )
 
 
+def _event_words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
 def _classify_biographical_event(row: Mapping[str, Any]) -> str | None:
     """Return ``"birth"``, ``"death"``, or None for one chronotopi event row.
 
     The event label is checked first. If it names another person, such as a
     parent's death in German, the row is ignored. Without this check, a relative's
-    death would be recorded as the protagonist's. Otherwise the words of the event
-    type and label are matched against the birth and death word sets, and birth
-    wins when both match.
+    death would be recorded as the protagonist's. A specific event type decides
+    the kind: a ``work`` row whose label mentions a spouse's death is not a death.
+    The label is matched only when the type is empty or generic (``other``).
+    Birth wins when both birth and death words match.
     """
     label = clean_str(row.get("event_label", ""))
     if _OTHER_SUBJECT_RE.search(label):
         return None
     event_type = clean_str(row.get("event_type", ""))
-    words = set(re.findall(r"[^\W_]+", f"{event_type} {label}".casefold()))
+    type_words = _event_words(event_type)
+    if type_words & (_BIRTH_WORDS | _DEATH_WORDS):
+        return "birth" if type_words & _BIRTH_WORDS else "death"
+    if type_words and "other" not in type_words:
+        return None
+    words = _event_words(label)
     if words & _BIRTH_WORDS:
         return "birth"
     if words & _DEATH_WORDS:

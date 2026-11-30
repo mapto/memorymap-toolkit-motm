@@ -12,7 +12,7 @@ The names below are re-exported here, so callers can write
 ``from metadati import ...``. ``metadati.ipynb`` imports ``import_all_metadati``
 this way. Other packages import ``read_person_record`` from here too:
 ``person_taxonomy.augment``, ``person_biography.sources``,
-``rebuild_locations``, and ``validate_data``. Some underscore-prefixed names are
+``rebuild_locations``, and ``validate``. Some underscore-prefixed names are
 re-exported because the tests use them.
 
 The cache dicts are the same objects as in their submodules, so clearing one

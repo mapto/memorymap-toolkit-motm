@@ -10,11 +10,12 @@ from datetime import date
 import pytest
 
 from timespan import (
-    NAMED_PERIODS,
     Timespan,
+    cell_span,
     parse_date,
     parse_date_range,
     parse_timespan,
+    time_level,
 )
 
 
@@ -84,17 +85,16 @@ class TestParseTimespanRanges:
 
 
 class TestNamedPeriods:
-    """Named periods return shared constants that callers cannot change."""
+    """A period name is not a date, so it gives no dates on its own."""
 
-    def test_named_period_returns_the_shared_constant(self):
-        """A named period returns the NAMED_PERIODS entry with its fixed dates."""
-        span = parse_timespan("2. Weltkrieg")
-        assert span is NAMED_PERIODS["2. weltkrieg"]
-        assert _bounds(span) == (date(1939, 9, 1), date(1945, 9, 2), "estimated")
+    @pytest.mark.parametrize("raw", ["1. Weltkrieg", "2. Weltkrieg"])
+    def test_named_period_has_no_dates(self, raw):
+        """The dates of an event come from date_start and date_end, not the name."""
+        assert parse_timespan(raw) == Timespan()
 
-    def test_named_period_cannot_be_mutated(self):
-        """Assigning to a returned period raises, because Timespan is frozen."""
-        span = parse_timespan("1. Weltkrieg")
+    def test_timespan_cannot_be_mutated(self):
+        """Assigning to a parsed span raises, because Timespan is frozen."""
+        span = parse_timespan("1923")
         with pytest.raises(dataclasses.FrozenInstanceError):
             # setattr hides this deliberate write from the type checker, which
             # rejects direct assignment to a frozen dataclass field.
@@ -186,3 +186,31 @@ class TestParseDateRange:
     def test_blank_returns_none_pair(self, raw):
         """Blank or placeholder input returns (None, None)."""
         assert parse_date_range(raw) == (None, None)
+
+
+class TestTimeLevel:
+    """cell_span and time_level place the date cells in the Zeitangaben taxonomy."""
+
+    @pytest.mark.parametrize(
+        ("start", "end", "level"),
+        [
+            ("1938", "", 1),
+            ("1935", "1949", 1),
+            ("1914-07-28", "1918-11-11", 1),
+            ("Oktober 1938", "", 2),
+            ("August 1938", "September 1938", 2),
+            ("1938-11-10", "", 3),
+            ("1938-11-03", "1938-11-05", 3),
+            ("", "1938-12-28", 3),
+        ],
+    )
+    def test_level_follows_the_date_cells(self, start, end, level):
+        """Years and longer are 1, whole months are 2, days and day ranges are 3."""
+        span = cell_span(start, end)
+        assert span is not None
+        assert time_level(span) == level
+
+    @pytest.mark.parametrize("raw", [("", ""), ("unbekannt", "")])
+    def test_no_dates_give_no_span(self, raw):
+        """Blank and non-date cells give no span."""
+        assert cell_span(*raw) is None

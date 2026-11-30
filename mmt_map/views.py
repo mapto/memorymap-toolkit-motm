@@ -1,24 +1,27 @@
 import json
 
-# Django core
-from django.shortcuts import render
-from django.http import HttpResponse, JsonResponse
-from django.db import connection
-from django.conf import settings
-from django.utils import translation
-from django.core.cache import cache
-
-# Other Python modules
-from psycopg2 import sql
 import requests
 
 # Third Party Django apps
 from constance import config
+from django.conf import settings
+from django.core.cache import cache
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
+
+# Django core
+from django.shortcuts import render
+from django.utils import translation
+
+# Other Python modules
+from psycopg2 import sql
+
+from memorymap_toolkit.catalogs import localized_event_description
+from mmt_motm.models import Event
+from mmt_motm.views.taxonomy import personae_map_selection
 
 # Memory Map Toolkit
-from .models import Theme, TagList, MapLayer
-from mmt_motm.models import Event
-from memorymap_toolkit.catalogs import localized_event_description
+from .models import MapLayer, TagList, Theme
 from .vector_tile_helpers import tileIsValid, tileToEnvelope
 
 
@@ -49,6 +52,15 @@ def index(request):
     year_min = yr["min_yr"] or 1900
     year_max = yr["max_yr"] or 2000
 
+    # A Personae taxonomy node (?personae=<concept pk>) pre-selects its people's
+    # events and locations on the map.
+    initial_map_selection = None
+    personae_pk = request.GET.get("personae", "")
+    if personae_pk.isdigit():
+        initial_map_selection = personae_map_selection(
+            int(personae_pk), translation.get_language() or "en"
+        )
+
     # JSON-encode numeric values to prevent locale-specific decimal separator issues
     context = {
         "themes": themes,
@@ -57,6 +69,7 @@ def index(request):
         "tag_lists": tag_lists,
         "year_min": year_min,
         "year_max": year_max,
+        "initial_map_selection": initial_map_selection,
         # JSON-encode all numeric config values
         "map_center": json.dumps(
             [float(config.MAP_CENTER_LONGITUDE), float(config.MAP_CENTER_LATITUDE)]

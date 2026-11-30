@@ -4,7 +4,7 @@ This is the plan step. It reads the chronotopi events, the chronotopi overview o
 workbooks and sheets, the metadati person workbooks, and the reviewed person
 synonyms file, and returns one ``PersonBiography`` per identity key. It makes no
 API calls and writes no files. The notebook calls it before the validate and
-apply steps. ``validate_data.py`` calls it to report source problems without
+apply steps. ``validate`` calls it to report source problems without
 changing anything.
 
 Sheets with no birth or death event are left out. Most source disagreements are

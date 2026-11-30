@@ -6,12 +6,8 @@ from pathlib import Path
 from django.conf import settings
 from loguru import logger
 
-from ..models import Concept, LocationPoint, Person
-from ..person_identity import (
-    canonical_person_key,
-    deduplicate_people,
-    person_name_key,
-)
+from ..models import Concept, Event, LocationPoint, Person
+from ..person_identity import canonical_person_key, deduplicate_people, person_name_key
 
 
 def _build_concept_taxonomy_tree(language_code):
@@ -259,3 +255,76 @@ def _match_location_to_go_concept(point, candidates):
         ):
             return candidate
     return None
+
+
+def find_personae_root(roots):
+    """Return the Personae root from the roots built by the tree builder."""
+    return next((concept for concept in roots if concept.taxonomy_personae_root), None)
+
+
+def _find_taxonomy_node(node, concept_pk):
+    """Return the node with ``concept_pk`` inside the subtree of ``node``."""
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if current.pk == concept_pk:
+            return current
+        pending.extend(current.taxonomy_children)
+    return None
+
+
+def _subtree_people(node):
+    """Return the unique people attached to ``node`` and all its descendants."""
+    people = {}
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        for person in current.taxonomy_people:
+            people.setdefault(person.pk, person)
+        pending.extend(current.taxonomy_children)
+    return list(people.values())
+
+
+def annotate_personae_totals(node):
+    """Store the number of people under each node as ``person_total``."""
+    total = len(node.taxonomy_people)
+    for child in node.taxonomy_children:
+        total += annotate_personae_totals(child)
+    node.person_total = total
+    return total
+
+
+def personae_map_selection(concept_pk, language_code):
+    """Return a map selection item covering a Personae node and its children.
+
+    The item lists the events and locations of every person under the node, so
+    the map page can show all of them at once. Returns ``None`` when the concept
+    is not part of the Personae taxonomy.
+    """
+    roots, _, _ = _build_concept_taxonomy_tree(language_code)
+    personae_root = find_personae_root(roots)
+    if personae_root is None:
+        return None
+    node = _find_taxonomy_node(personae_root, concept_pk)
+    if node is None:
+        return None
+
+    person_ids = [person.pk for person in _subtree_people(node)]
+    event_ids = set()
+    location_ids = set()
+    if person_ids:
+        rows = Event.objects.filter(
+            persons__in=person_ids,
+            start_location__location__isnull=False,
+            end_location__location__isnull=False,
+        ).values_list("id", "start_location_id", "end_location_id")
+        for event_id, start_id, end_id in rows:
+            event_ids.add(event_id)
+            location_ids.update((start_id, end_id))
+    return {
+        "type": "taxonomy",
+        "id": node.pk,
+        "label": node.label or "",
+        "event_ids": sorted(event_ids),
+        "location_ids": sorted(location_ids),
+    }

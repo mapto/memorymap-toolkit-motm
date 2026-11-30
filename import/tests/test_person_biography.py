@@ -1,7 +1,9 @@
 """Tests for chronotopi biography extraction, source validation, and API writes."""
 
 import json
+from collections.abc import Mapping
 from datetime import date
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -9,6 +11,7 @@ from openpyxl import Workbook
 
 import person_biography as biography
 from person_biography import importer, validate
+from person_biography.places import _clean_place
 from timespan import Timespan, parse_timespan
 
 
@@ -57,13 +60,10 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
     synonyms_path.write_text(
         json.dumps(
             {
-                "metadata_by_chronotopi": {
-                    "chronotopi_test.xlsx": "metadati_test.xlsx"
-                },
                 "aliases": {
                     "Johanna Stern": "Kaminka, Johanna",
                     "Auguste Stern": "Rossmann, Auguste",
-                },
+                }
             }
         ),
         encoding="utf-8",
@@ -72,7 +72,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
     rows = [
         {
             "name": "Ada Subject",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Geburt",
             "event_type": "birth",
             "date_start": "1924-10-30",
@@ -83,7 +83,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
         {
             "name": "Ada Subject",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Tod des Vaters",
             "event_type": "other (biographisch bedeutungsvolle Beziehungen)",
             "date_start": "1947-02-19",
@@ -93,7 +93,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
         {
             "name": "Johanna Stern",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Geburt",
             "event_type": "birth",
             "date_start": "1896-05-17",
@@ -103,7 +103,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
         {
             "name": "Johanna Stern",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Tod",
             "event_type": "death",
             "date_start": "1923",
@@ -113,7 +113,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
         {
             "name": "Auguste Stern",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Geburt",
             "event_type": "birth",
             "date_start": "1862-05-22",
@@ -123,7 +123,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
         },
         {
             "name": "Auguste Stern",
-            "source_workbook": "chronotopi_test.xlsx",
+            "source_workbook": "chronotopoi_test.xlsx",
             "event_label": "Tod/Ermordung",
             "event_type": "murder",
             "date_start": "1942-09-26",
@@ -134,7 +134,7 @@ def _write_sources(tmp_path, *, main_birth="1924", main_place="Frankfurt an der 
     ]
     dataframe = pd.DataFrame(rows)
     overview = {
-        "chronotopi_test.xlsx": ["Ada Subject", "Johanna Stern", "Auguste Stern"]
+        "chronotopoi_test.xlsx": ["Ada Subject", "Johanna Stern", "Auguste Stern"]
     }
     return dataframe, overview, synonyms_path
 
@@ -199,6 +199,85 @@ def test_murder_event_type_is_a_death_event():
         )
         == "death"
     )
+
+
+def test_specific_event_type_is_not_a_death_because_its_label_mentions_a_death():
+    assert (
+        biography._classify_biographical_event(
+            {
+                "event_label": (
+                    "Arbeit in der Rechtsanwaltskanzlei ihres Mannes "
+                    "(auch nach dessen Tod)"
+                ),
+                "event_type": "work",
+            }
+        )
+        is None
+    )
+
+
+def test_generic_other_event_type_is_classified_by_its_label():
+    assert (
+        biography._classify_biographical_event(
+            {"event_label": "Tod in Treblinka", "event_type": "other (letters)"}
+        )
+        == "death"
+    )
+
+
+def test_work_event_mentioning_a_death_does_not_conflict_with_the_murder_place():
+    rows = pd.DataFrame(
+        [
+            {
+                "event_label": (
+                    "Arbeit in der Rechtsanwaltskanzlei ihres Mannes "
+                    "(auch nach dessen Tod)"
+                ),
+                "event_type": "work",
+                "date_start": "?",
+                "date_end": "1938",
+                "date_label": "?-1938",
+                "place_name": "Wien",
+            },
+            {
+                "event_label": "Ermordung",
+                "event_type": "murder",
+                "date_start": "1942?",
+                "date_end": "1942?",
+                "date_label": "1942?",
+                "place_name": "Treblinka?",
+            },
+        ]
+    )
+    conflicts: list[str] = []
+    records: list[Mapping[str, Any]] = list(rows.to_dict("records"))
+
+    facts = biography._collect_sheet_facts(
+        "Gertrude Lion",
+        "gertrude-lion",
+        records,
+        "chronotopoi_hoffer.xlsx / Gertrude Lion",
+        conflicts,
+    )
+
+    assert conflicts == []
+    assert facts.death_place == "Treblinka"
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("Treblinka?", "Treblinka"),
+        ("Treblinka??", "Treblinka"),
+        ("Wien ?", "Wien"),
+        ("?", None),
+        ("-", None),
+        ("1942", None),
+        ("Wien\nnotes", "Wien"),
+    ],
+)
+def test_clean_place_reads_trailing_question_mark_as_uncertainty(cell, expected):
+    assert _clean_place(cell) == expected
 
 
 @pytest.mark.parametrize(
