@@ -3,25 +3,25 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 from typing import Any, Mapping, Sequence
 
 from rebuild_locations import coordinate_pair
 from timespan import parse_date
 from validate.report import VALUES, WARNING, Report
-from validate.rows import DATE_COLUMNS, cell, location_of, summarize
+from validate.rows import DATE_COLUMNS, cell, location_of, use_of
 
 WIKIDATA_ID = re.compile(r"(?:https?://www\.wikidata\.org/wiki/)?Q\d+")
+Uses = dict[str, list[str]]
 
 
 def _check_dates(
-    report: Report, row: Mapping[Any, Any], unparsed: dict[str, Counter[str]]
+    report: Report, row: Mapping[Any, Any], unparsed: Mapping[str, Uses]
 ) -> None:
-    """Count the unparseable date values of one row, and warn when its start is after its end."""
+    """Collect the unparseable date cells of one row, and warn when its start is after its end."""
     for column in DATE_COLUMNS:
         value = cell(row, column)
         if value and parse_date(value) is None:
-            unparsed[column][value] += 1
+            unparsed[column].setdefault(value, []).append(use_of(row, column))
     start_text = cell(row, "date_start")
     end_text = cell(row, "date_end")
     start = parse_date(start_text) if start_text else None
@@ -30,7 +30,10 @@ def _check_dates(
         report.add(
             WARNING,
             VALUES,
-            f"{location_of(row)}: date_start {start} is after date_end {end}",
+            "DATE-ORDER",
+            "date_start is after date_end",
+            value=f"{start} > {end}",
+            where=location_of(row),
         )
 
 
@@ -38,66 +41,63 @@ def _check_coordinates(report: Report, row: Mapping[Any, Any]) -> None:
     """Warn about a coordinate pair that is half set or outside the valid range."""
     lat = cell(row, "place_lat")
     lon = cell(row, "place_lon")
+    value = f"place_lat={lat!r}, place_lon={lon!r}"
     if bool(lat) != bool(lon):
         report.add(
             WARNING,
             VALUES,
-            f"{location_of(row)}: only one of place_lat and place_lon is set",
+            "COORD-HALF-SET",
+            "only one of place_lat and place_lon is set",
+            value=value,
+            where=location_of(row),
         )
     elif lat and coordinate_pair(lat, lon) is None:
         report.add(
             WARNING,
             VALUES,
-            f"{location_of(row)}: coordinates {lat!r}, {lon!r} are invalid and are ignored",
+            "COORD-INVALID",
+            "the coordinates are invalid and are ignored",
+            value=value,
+            where=location_of(row),
         )
 
 
-def _report_unparsed_dates(
-    report: Report, unparsed: Mapping[str, Counter[str]]
+def _report_uses(
+    report: Report, code: str, reason: str, uses: Mapping[str, Sequence[str]]
 ) -> None:
-    """Report, once per date column, the values that could not be parsed."""
-    for column, counter in unparsed.items():
-        if counter:
-            report.add(
-                WARNING,
-                VALUES,
-                f"{column}: {sum(counter.values())} values cannot be parsed as dates, "
-                f"so those events lose the timespan: {summarize(counter)}",
-            )
+    """Add one WARNING for each distinct value, listing every cell that holds it."""
+    for value in sorted(uses):
+        report.add(WARNING, VALUES, code, reason, value=value, uses=uses[value])
 
 
 def check_fields(report: Report, rows: Sequence[Mapping[Any, Any]]) -> None:
-    """Check dates, coordinates, and IDs, reporting unparseable values in aggregate.
+    """Check dates, coordinates, and IDs, with one finding per distinct bad value.
 
-    A date that ``parse_date`` cannot read costs the event its timespan, so the
-    unparseable values are counted per column and reported in one WARNING per
-    column. Within a row, a start after the end, a latitude without a longitude (or
-    the reverse), and coordinates outside the valid range are each a WARNING. The
-    rebuild ignores invalid coordinates. Wikidata values that are not Q-identifiers
-    and GeoNames IDs that are not plain digits are counted the same way.
+    A date that ``parse_date`` cannot read costs the event its timespan, so each
+    distinct unparseable value is one WARNING that lists its cells. Within a row, a
+    start after the end, a latitude without a longitude (or the reverse), and
+    coordinates outside the valid range are each a WARNING. The rebuild ignores
+    invalid coordinates. Wikidata values that are not Q-identifiers and GeoNames
+    IDs that are not plain digits are listed the same way as dates.
     """
-    unparsed: dict[str, Counter[str]] = {column: Counter() for column in DATE_COLUMNS}
-    qids: Counter[str] = Counter()
-    geonames: Counter[str] = Counter()
+    unparsed: dict[str, Uses] = {column: {} for column in DATE_COLUMNS}
+    qids: Uses = {}
+    geonames: Uses = {}
     for row in rows:
         _check_dates(report, row, unparsed)
         _check_coordinates(report, row)
         qid = cell(row, "wikidata_qid")
         if qid and not WIKIDATA_ID.fullmatch(qid):
-            qids[qid] += 1
+            qids.setdefault(qid, []).append(use_of(row, "wikidata_qid"))
         geonames_id = cell(row, "geonames_id")
         if geonames_id and not geonames_id.isdigit():
-            geonames[geonames_id] += 1
-    _report_unparsed_dates(report, unparsed)
-    if qids:
-        report.add(
-            WARNING,
-            VALUES,
-            f"wikidata_qid: values that are not Q-identifiers: {summarize(qids)}",
+            geonames.setdefault(geonames_id, []).append(use_of(row, "geonames_id"))
+    for uses in unparsed.values():
+        _report_uses(
+            report,
+            "DATE-UNPARSED",
+            "the value cannot be parsed as a date, so the event loses its timespan",
+            uses,
         )
-    if geonames:
-        report.add(
-            WARNING,
-            VALUES,
-            f"geonames_id: values that are not plain numeric IDs: {summarize(geonames)}",
-        )
+    _report_uses(report, "QID-INVALID", "not a Wikidata Q-identifier", qids)
+    _report_uses(report, "GEONAMES-INVALID", "not a plain numeric GeoNames ID", geonames)

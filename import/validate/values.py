@@ -2,19 +2,20 @@
 
 The concept columns and the date label are resolved with the dry-run importer.
 The date certainty and precision columns are checked against fixed vocabularies.
+Each distinct bad value is one finding that lists every cell that holds it.
 """
 
 from __future__ import annotations
 
 import difflib
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence
 
 from taxonomy import TaxonomyError, _label_key
 from taxonomy_import import TaxonomyImport
-from validate.report import ERROR, INFO, VALUES, WARNING, Report
-from validate.rows import TIME_COLUMN, cell, has_outer_spaces
+from validate.report import ERROR, VALUES, WARNING, Report
+from validate.rows import TIME_COLUMN, cell, has_outer_spaces, use_of
 
 CERTAINTY_VALUES = frozenset(
     {"certain", "estimated", "probable", "uncertain", "disputed", "unknown"}
@@ -45,7 +46,7 @@ def closest_label(value: str, labels: Mapping[str, str]) -> str | None:
     """Suggest the taxonomy label closest to a value that matches nothing.
 
     Only a close match is suggested: the normalized value must reach a similarity
-    of 0.85 with a normalized label. A value with no near neighbour is reported as
+    of 0.85 with a normalized label. A value with no near neighbour is counted as
     dropped instead. ``labels`` maps normalized labels to their display form.
 
     >>> closest_label("Gebuurt", {"geburt": "Geburt"})
@@ -60,68 +61,96 @@ def closest_label(value: str, labels: Mapping[str, str]) -> str | None:
 
 
 def _report_spelling_variants(
-    report: Report, column: str, values: Counter[str]
+    report: Report, column: str, uses: Mapping[str, Sequence[str]]
 ) -> None:
     """Report the values that differ only in case, dashes, or spacing, as one group."""
     grouped: defaultdict[str, list[str]] = defaultdict(list)
-    for value in values:
+    for value in uses:
         grouped[_label_key(value)].append(value)
     for forms in grouped.values():
         if len(forms) > 1:
-            listing = ", ".join(f"{form!r} ({values[form]})" for form in sorted(forms))
             report.add(
-                WARNING, VALUES, f"{column}: spelling variants of one value: {listing}"
+                WARNING,
+                VALUES,
+                "VALUE-SPELLING-VARIANTS",
+                f"{column} has spelling variants of one value",
+                value=" | ".join(repr(form) for form in sorted(forms)),
+                uses=[use for form in sorted(forms) for use in uses[form]],
+                hint="use one spelling",
             )
 
 
-def _check_layout(report: Report, column: str, value: str, count: int) -> bool:
+def _check_layout(
+    report: Report, column: str, value: str, uses: Sequence[str]
+) -> bool:
     """Report a multi-line value or a URL, and return True when no further check applies."""
     if "\n" in value:
         report.add(
             WARNING,
             VALUES,
-            f"{column}: multi-line value {value!r} ({count} rows) "
-            "is not split and matches nothing",
+            "VALUE-MULTILINE",
+            f"{column} holds a multi-line value, which is not split and matches nothing",
+            value=value,
+            uses=uses,
         )
         return True
     if value.startswith(("http://", "https://")):
         report.add(
-            WARNING, VALUES, f"{column}: URL {value!r} ({count} rows) in a value column"
+            WARNING,
+            VALUES,
+            "VALUE-URL",
+            f"{column} holds a URL in a value column",
+            value=value,
+            uses=uses,
         )
         return True
     return False
 
 
 def _check_resolution(
-    report: Report, column: str, value: str, count: int, rules: ColumnRules
-) -> str | None:
-    """Look up one value in the dry-run taxonomy and return it when it is dropped.
+    report: Report,
+    column: str,
+    value: str,
+    uses: Sequence[str],
+    rules: ColumnRules,
+) -> None:
+    """Look up one value in the dry-run taxonomy and report the outcome.
 
     An ambiguous value is an ERROR. A value with no concept gets a WARNING that
-    suggests the closest label when one is close enough. Otherwise the value is
-    returned as ``'value' (count)``, for the dropped list. A column without a
-    lookup is skipped, and None is returned.
+    suggests the closest label when one is close enough. A value with no close
+    label is dropped by the import and only counted in the statistics. A column
+    without a lookup is skipped.
     """
     if rules.resolve is None:
-        return None
+        return
     try:
         found = rules.resolve(value)
     except TaxonomyError as exc:
         report.add(
-            ERROR, VALUES, f"{column}: {value!r} is ambiguous in the taxonomy ({exc})"
+            ERROR,
+            VALUES,
+            "VALUE-AMBIGUOUS",
+            f"{column} value is ambiguous in the taxonomy ({exc})",
+            value=value,
+            uses=uses,
         )
-        return None
+        return
     if found is not None:
-        return None
+        return
     suggestion = closest_label(value, rules.labels)
     if suggestion:
         report.add(
             WARNING,
             VALUES,
-            f"{column}: {value!r} ({count} rows) is not a taxonomy label; closest is {suggestion!r}",
+            "VALUE-NOT-A-LABEL",
+            f"{column} value is not a taxonomy label",
+            value=value,
+            uses=uses,
+            hint=f"closest label: {suggestion!r}",
         )
-        return None
-    return f"{value!r} ({count})"
+        return
+    report.stats.dropped_values[column] += 1
+    report.stats.dropped_cells[column] += len(uses)
 
 
 def _time_period_resolver(importer: TaxonomyImport) -> Callable[[str], int | None]:
@@ -140,43 +169,38 @@ def _time_period_resolver(importer: TaxonomyImport) -> Callable[[str], int | Non
 
 
 def check_column(
-    report: Report, column: str, values: Counter[str], rules: ColumnRules
+    report: Report,
+    column: str,
+    uses: Mapping[str, Sequence[str]],
+    rules: ColumnRules,
 ) -> None:
     """Check one column's distinct values: spelling, layout, vocabulary, taxonomy.
 
+    ``uses`` maps each distinct value to the locations of the cells that hold it.
     Values that differ only in case, dashes, or spacing are reported together as
     spelling variants. Multi-line values match nothing, so each is a WARNING, and
     so is each URL in a value column. A column with an ``allowed`` vocabulary is
     checked against it. Otherwise each value goes to ``rules.resolve``, the dry-run
     lookup, and a value it finds ambiguous is an ERROR. A value it cannot resolve
-    gets a closest-label WARNING from ``rules.labels``, or is listed as dropped in
-    one INFO line.
+    gets a closest-label WARNING from ``rules.labels``, or is counted as dropped in
+    the statistics.
     """
-    _report_spelling_variants(report, column, values)
-    unknown: list[str] = []
-    for value in sorted(values):
-        count = values[value]
-        if _check_layout(report, column, value, count):
+    _report_spelling_variants(report, column, uses)
+    for value in sorted(uses):
+        if _check_layout(report, column, value, uses[value]):
             continue
-        if rules.allowed is not None:
-            if value not in rules.allowed:
-                report.add(
-                    WARNING,
-                    VALUES,
-                    f"{column}: {value!r} ({count} rows) is outside the vocabulary "
-                    f"{sorted(rules.allowed)}",
-                )
-            continue
-        dropped = _check_resolution(report, column, value, count, rules)
-        if dropped is not None:
-            unknown.append(dropped)
-    if unknown:
-        report.add(
-            INFO,
-            VALUES,
-            f"{column}: {len(unknown)} values have no taxonomy concept "
-            f"and are dropped: {', '.join(unknown)}",
-        )
+        if rules.allowed is None:
+            _check_resolution(report, column, value, uses[value], rules)
+        elif value not in rules.allowed:
+            report.add(
+                WARNING,
+                VALUES,
+                "VALUE-OUTSIDE-VOCABULARY",
+                f"{column} value is outside the vocabulary",
+                value=value,
+                uses=uses[value],
+                hint=f"allowed: {', '.join(sorted(rules.allowed))}",
+            )
 
 
 def check_values(
@@ -191,23 +215,20 @@ def check_values(
     The concept columns (event type, transport mode, place category) and the date
     label are checked against the dry-run importer. The date certainty and date
     precision columns are checked against their fixed vocabularies. Only columns
-    present in ``columns`` are checked. Cells with leading or trailing spaces get
-    one INFO line per column. Without an importer, the taxonomy lookups are skipped
-    without a message, and only the vocabulary and text checks run.
+    present in ``columns`` are checked. Cells with leading or trailing spaces are
+    counted in the statistics. Without an importer, the taxonomy lookups are
+    skipped, and only the vocabulary and text checks run.
     """
     for column in (*CONCEPT_COLUMNS, TIME_COLUMN, *ENUM_COLUMNS):
         if column not in columns:
             continue
-        values = Counter(
-            value for value in (cell(row, column) for row in rows) if value
-        )
-        spaced = sum(1 for row in rows if has_outer_spaces(row.get(column)))
-        if spaced:
-            report.add(
-                INFO,
-                VALUES,
-                f"{column}: {spaced} cells have leading or trailing spaces",
-            )
+        uses: dict[str, list[str]] = {}
+        for row in rows:
+            value = cell(row, column)
+            if value:
+                uses.setdefault(value, []).append(use_of(row, column))
+            if has_outer_spaces(row.get(column)):
+                report.stats.spaced_cells[column] += 1
         allowed = ENUM_COLUMNS.get(column)
         resolve: Callable[[str], int | None] | None = None
         if allowed is None and importer is not None:
@@ -217,4 +238,4 @@ def check_values(
                 else importer.resolve_concept
             )
         rules = ColumnRules(allowed=allowed, resolve=resolve, labels=labels)
-        check_column(report, column, values, rules)
+        check_column(report, column, uses, rules)

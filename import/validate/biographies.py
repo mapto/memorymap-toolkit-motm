@@ -8,7 +8,7 @@ from person_biography import (
     build_person_biography_plan,
 )
 from validate import paths
-from validate.report import BIOGRAPHIES, ERROR, INFO, Report
+from validate.report import BIOGRAPHIES, ERROR, Report
 from validate.sheets import ChronotopiData
 
 
@@ -18,8 +18,8 @@ def check_biographies(report: Report, chrono: ChronotopiData) -> None:
     The planner checks each person's biographical facts against the metadata
     workbook for the same chronotopi workbook. It makes no API calls and writes
     nothing. Each conflict it finds is one ERROR, marked as not fixed. Any other
-    planner error, such as a missing association, is one ERROR. On success, one
-    INFO line gives the number of people with validated facts.
+    planner error, such as a missing association, is one ERROR. On success, the
+    number of people with validated facts goes to the statistics.
     """
     try:
         plan = build_person_biography_plan(
@@ -27,9 +27,14 @@ def check_biographies(report: Report, chrono: ChronotopiData) -> None:
         )
     except PersonBiographyConflictError as exc:
         for conflict in exc.conflicts:
-            report.add(ERROR, BIOGRAPHIES, f"{conflict} (reported only; not fixed)")
+            report.add(
+                ERROR,
+                BIOGRAPHIES,
+                "BIO-CONFLICT",
+                f"{conflict} (reported only; not fixed)",
+            )
         return
     except PersonBiographyError as exc:
-        report.add(ERROR, BIOGRAPHIES, str(exc))
+        report.add(ERROR, BIOGRAPHIES, "BIO-PLAN-FAILED", str(exc))
         return
-    report.add(INFO, BIOGRAPHIES, f"{len(plan)} people have validated biography facts")
+    report.stats.biography_people = len(plan)

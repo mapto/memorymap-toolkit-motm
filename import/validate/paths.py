@@ -20,3 +20,11 @@ MAXQDA_DIR = DATA_DIR / "maxqda"
 MAXQDA_TAXONOMY = MAXQDA_DIR / "MAXQDA_Code_System.mmd"
 DOCS_TAXONOMY = REPO_ROOT / "docs" / "mqda_coding_taxonomy.mmd"
 LOCATION_WORKBOOK = LOCATIONS_WORKBOOK_PATH
+
+
+def display(path: Path) -> str:
+    """Return ``path`` relative to the repository, or unchanged when it lies outside."""
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)

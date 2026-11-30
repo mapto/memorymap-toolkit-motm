@@ -24,7 +24,7 @@ from taxonomy import (
 )
 from taxonomy_import import TaxonomyImport, import_taxonomy
 from validate import paths
-from validate.report import ERROR, INFO, TAXONOMY, WARNING, Report
+from validate.report import ERROR, TAXONOMY, WARNING, Report
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,12 @@ def load_maxqda(report: Report) -> LoadedTaxonomy | None:
         concept_nodes = taxonomy.concept_nodes()
     except (OSError, TaxonomyError, ValueError) as exc:
         report.add(
-            ERROR, TAXONOMY, f"{paths.MAXQDA_TAXONOMY.name} cannot be loaded: {exc}"
+            ERROR,
+            TAXONOMY,
+            "TAXONOMY-UNLOADABLE",
+            f"the code system cannot be loaded: {exc}",
+            value=paths.MAXQDA_TAXONOMY.name,
+            where=paths.display(paths.MAXQDA_TAXONOMY),
         )
         return None
     go_keys = {
@@ -88,16 +93,24 @@ def check_taxonomy_copies(report: Report) -> None:
             report.add(
                 WARNING,
                 TAXONOMY,
-                f"{copy.relative_to(paths.REPO_ROOT)} cannot be parsed ({exc})",
+                "TAXONOMY-COPY-UNPARSEABLE",
+                f"the copy cannot be parsed ({exc})",
+                value=copy.name,
+                where=paths.display(copy),
             )
             continue
         if labels != reference:
             report.add(
                 WARNING,
                 TAXONOMY,
-                f"{copy.relative_to(paths.REPO_ROOT)} differs from {paths.MAXQDA_TAXONOMY.name}: "
-                f"only in the copy {sorted(labels - reference)[:5]}, "
-                f"only in the used file {sorted(reference - labels)[:5]}",
+                "TAXONOMY-COPY-DIFFERS",
+                f"the copy differs from {paths.MAXQDA_TAXONOMY.name}, the only file the import reads",
+                value=copy.name,
+                where=paths.display(copy),
+                uses=[
+                    f"only in the copy: {', '.join(sorted(labels - reference)[:5]) or '-'}",
+                    f"only in the used file: {', '.join(sorted(reference - labels)[:5]) or '-'}",
+                ],
             )
 
 
@@ -122,11 +135,13 @@ def dry_run_import(
             taxonomy, create_concept, person_aliases=dict(person_aliases)
         )
     except (TaxonomyError, PersonTaxonomyError) as exc:
-        report.add(ERROR, TAXONOMY, f"dry-run import failed: {exc}")
+        report.add(
+            ERROR,
+            TAXONOMY,
+            "TAXONOMY-DRY-RUN-FAILED",
+            f"the dry-run import failed: {exc}",
+            where=paths.display(paths.MAXQDA_TAXONOMY),
+        )
         return None
-    report.add(
-        INFO,
-        TAXONOMY,
-        f"dry-run import resolved {len(importer.ids_by_key)} taxonomy keys with fake IDs",
-    )
+    report.stats.taxonomy_keys = len(importer.ids_by_key)
     return importer

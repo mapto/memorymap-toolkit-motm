@@ -4,7 +4,7 @@ from taxonomy import ROOT_KEY, Taxonomy
 from taxonomy_import import import_taxonomy
 from validate import paths
 from validate.persons import check_person_associations
-from validate.report import ERROR, INFO, WARNING, Report
+from validate.report import ERROR, WARNING, Report
 from validate.values import check_values
 
 
@@ -23,13 +23,16 @@ def _importer():
 def test_unknown_date_label_is_not_reported_as_dropped():
     """The import creates a concept for an unknown label, so nothing is reported."""
     report = Report()
-    rows = [{"date_label": "1. Weltkrieg"}, {"date_label": "Oktober 1938"}]
+    where = {"source_workbook": "chronotopoi_a.xlsx", "name": "A"}
+    rows = [
+        {**where, "excel_row": "2", "date_label": "1. Weltkrieg"},
+        {**where, "excel_row": "3", "date_label": "Oktober 1938"},
+    ]
 
     check_values(report, rows, ["date_label"], _importer(), {})
 
-    assert report.count(WARNING) == 0
-    assert report.count(INFO) == 0
-    assert report.count(ERROR) == 0
+    assert report.findings == []
+    assert not report.stats.dropped_values
 
 
 def _source_dir(tmp_path, monkeypatch, *names):
@@ -60,7 +63,8 @@ def test_missing_metadati_workbook_is_an_error(tmp_path, monkeypatch):
     check_person_associations(report, [tmp_path / "chronotopoi_stern.xlsx"])
 
     assert report.count(ERROR) == 1
-    assert "metadati_stern.xlsx is missing" in report.findings[0].message
+    assert "metadati_stern.xlsx is missing" in report.findings[0].reason
+    assert report.findings[0].value == "chronotopoi_stern.xlsx"
 
 
 def test_chronotopi_prefix_is_rejected(tmp_path, monkeypatch):
@@ -71,7 +75,7 @@ def test_chronotopi_prefix_is_rejected(tmp_path, monkeypatch):
     check_person_associations(report, [tmp_path / "chronotopi_stern.xlsx"])
 
     assert report.count(ERROR) == 1
-    assert "does not follow chronotopoi_<name>.xlsx" in report.findings[0].message
+    assert "does not follow chronotopoi_<name>.xlsx" in report.findings[0].reason
     # The metadati file is now unpaired, so it is also reported as a warning.
     assert report.count(WARNING) == 1
 
@@ -84,7 +88,7 @@ def test_chronotopoi_without_name_is_rejected(tmp_path, monkeypatch):
     check_person_associations(report, [tmp_path / "chronotopoi_"])
 
     assert report.count(ERROR) == 1
-    assert "does not follow chronotopoi_<name>.xlsx" in report.findings[0].message
+    assert "does not follow chronotopoi_<name>.xlsx" in report.findings[0].reason
 
 
 def test_pairing_is_case_sensitive(tmp_path, monkeypatch):
@@ -95,7 +99,7 @@ def test_pairing_is_case_sensitive(tmp_path, monkeypatch):
     check_person_associations(report, [tmp_path / "chronotopoi_GILEAD.xlsx"])
 
     assert report.count(ERROR) == 1
-    assert "metadati_GILEAD.xlsx is missing" in report.findings[0].message
+    assert "metadati_GILEAD.xlsx is missing" in report.findings[0].reason
     assert report.count(WARNING) == 1
 
 
@@ -108,4 +112,5 @@ def test_unpaired_metadati_workbook_is_a_warning(tmp_path, monkeypatch):
 
     assert report.count(ERROR) == 0
     assert report.count(WARNING) == 1
-    assert "metadati_bea_green.xlsx" in report.findings[0].message
+    assert report.findings[0].value == "metadati_bea_green.xlsx"
+    assert report.findings[0].code == "PERSON-METADATA-UNPAIRED"

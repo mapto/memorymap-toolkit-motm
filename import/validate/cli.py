@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import argparse
-from typing import Sequence
+from typing import Any, Sequence
 
 from models import MetadatiRecord
 from taxonomy_import import TaxonomyImport
 from validate.biographies import check_biographies
-from validate.colocation import check_colocation
 from validate.fields import check_fields
 from validate.files import check_files, check_headers, check_rebuild_scope
 from validate.persons import (
@@ -68,17 +67,15 @@ def dry_run_taxonomy(
 def check_chronotopi(
     report: Report,
     chrono: ChronotopiData,
-    workbook_count: int,
+    rows: list[dict[Any, Any]],
     importer: TaxonomyImport | None,
     labels: dict[str, str],
 ) -> None:
-    """Run the checks that read the chronotopi table: sheets, rows, values, places."""
-    rows = chrono.frame.to_dict("records")
-    check_sheets(report, chrono, workbook_count, importer)
+    """Run the checks that read the chronotopi table: sheets, rows, values, biographies."""
+    check_sheets(report, chrono, importer)
     check_rows(report, rows)
     check_fields(report, rows)
     check_values(report, rows, list(chrono.frame.columns), importer, labels)
-    check_colocation(report, importer, rows)
     check_biographies(report, chrono)
 
 
@@ -90,6 +87,7 @@ def run_checks(report: Report) -> None:
     written.
     """
     workbooks = check_files(report)
+    report.stats.workbooks = len(workbooks)
     check_headers(report)
     check_rebuild_scope(report)
     check_taxonomy_copies(report)
@@ -108,8 +106,9 @@ def run_checks(report: Report) -> None:
     check_metadata_records(report, records)
 
     importer = dry_run_taxonomy(report, loaded, chrono, records, person)
-    check_places(report, importer, location)
-    check_chronotopi(report, chrono, len(workbooks), importer, loaded.labels)
+    rows = chrono.frame.to_dict("records")
+    check_places(report, importer, location, rows)
+    check_chronotopi(report, chrono, rows, importer, loaded.labels)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

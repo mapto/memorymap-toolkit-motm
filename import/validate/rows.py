@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 from utils import clean_str
 
-ROW_LIST_LIMIT = 8
 TIME_COLUMN = "date_label"
 DATE_COLUMNS = ("date_start", "date_end")
 
@@ -25,14 +24,6 @@ def location_of(row: Mapping[Any, Any]) -> str:
     return f"{row['source_workbook']} [{row['name']}] row {row['excel_row']}"
 
 
-def format_rows(numbers: Sequence[int]) -> str:
-    shown = ", ".join(str(number) for number in numbers[:ROW_LIST_LIMIT])
-    noun = "row" if len(numbers) == 1 else "rows"
-    more = " ..." if len(numbers) > ROW_LIST_LIMIT else ""
-    return f"{noun} {shown}{more}"
-
-
-def summarize(counts: Mapping[str, int], limit: int = 10) -> str:
-    items = [f"{value!r} ({count})" for value, count in sorted(counts.items())[:limit]]
-    hidden = len(counts) - limit
-    return ", ".join(items) + (f", and {hidden} more" if hidden > 0 else "")
+def use_of(row: Mapping[Any, Any], column: str) -> str:
+    """Return the location of one cell, as ``file [sheet] row N, column X``."""
+    return f"{location_of(row)}, column {column}"

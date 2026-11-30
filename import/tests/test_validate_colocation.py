@@ -1,19 +1,21 @@
-"""Tests for the location colocation check, using a small GO taxonomy in memory."""
+"""Tests for the place classifier and the place check, using a small GO taxonomy."""
 
 from taxonomy import ROOT_KEY, Taxonomy
 from taxonomy_import import import_taxonomy
+from validate import places
 from validate.colocation import (
     OUTCOME_DIRECT,
     OUTCOME_FAILED,
     OUTCOME_SUPPLEMENTAL,
     OUTCOME_UNMAPPED,
-    check_colocation,
-    check_locations,
-    describe_uses,
+    classify_locations,
+    collect_events,
     event_locations,
-    place_location,
 )
-from validate.report import ERROR, INFO, Report
+from validate.places import check_places
+from validate.report import ERROR, Report
+
+CELL = "chronotopoi_test.xlsx [Test] row"
 
 
 def _importer():
@@ -42,23 +44,44 @@ def _row(excel_row, event_label, place_name, place_detail="", start_location="")
     }
 
 
+def _outcome(name):
+    return classify_locations(_importer(), [name])[name]
+
+
 def test_existing_go_label_is_placed_directly():
-    assert place_location(_importer(), "Gießen").outcome == OUTCOME_DIRECT
+    assert _outcome("Gießen").outcome == OUTCOME_DIRECT
 
 
 def test_unknown_place_with_parent_hint_becomes_supplemental():
-    assert place_location(_importer(), "Genua").outcome == OUTCOME_SUPPLEMENTAL
+    assert _outcome("Genua").outcome == OUTCOME_SUPPLEMENTAL
 
 
 def test_reviewed_exclusion_is_unmapped_not_failed():
-    assert place_location(_importer(), "Koblenz").outcome == OUTCOME_UNMAPPED
+    assert _outcome("Koblenz").outcome == OUTCOME_UNMAPPED
 
 
 def test_place_without_parent_hint_fails_with_a_reason():
-    placement = place_location(_importer(), "Unknown Canonical Place")
+    placement = _outcome("Unknown Canonical Place")
 
     assert placement.outcome == OUTCOME_FAILED
     assert placement.detail
+
+
+def test_outcome_does_not_depend_on_the_order_of_names():
+    """Creating a child's parent hint must not turn the parent into a direct name.
+
+    ``Lydda Airport`` has the parent hint ``Tel Aviv``. Placing the airport first
+    creates ``Tel Aviv`` as a supplemental node. A later exact lookup would find
+    that node, so ``Tel Aviv`` must be classified before any node is created.
+    """
+    names = ["Lydda Airport", "Tel Aviv"]
+
+    forward = classify_locations(_importer(), names)
+    backward = classify_locations(_importer(), reversed(names))
+
+    assert forward == backward
+    assert forward["Tel Aviv"].outcome == OUTCOME_SUPPLEMENTAL
+    assert forward["Lydda Airport"].outcome == OUTCOME_SUPPLEMENTAL
 
 
 def test_event_locations_use_place_detail_and_skip_blank_and_equal_starts():
@@ -72,10 +95,18 @@ def test_event_locations_use_place_detail_and_skip_blank_and_equal_starts():
     usage = event_locations(rows)
 
     assert set(usage) == {"Gießen (Marktplatz 11)", "Genua", "Gießen", "Koblenz"}
-    assert usage["Gießen (Marktplatz 11)"] == ["chronotopoi_test.xlsx [Test] row 5"]
-    assert usage["Genua"] == ["chronotopoi_test.xlsx [Test] row 5"]
-    assert usage["Gießen"] == ["chronotopoi_test.xlsx [Test] row 6"]
-    assert usage["Koblenz"] == ["chronotopoi_test.xlsx [Test] row 8"]
+    assert usage["Gießen (Marktplatz 11)"] == [f"{CELL} 5, column place_name"]
+    assert usage["Genua"] == [f"{CELL} 5, start location (previous place)"]
+    assert usage["Gießen"] == [f"{CELL} 6, column place_name"]
+    assert usage["Koblenz"] == [f"{CELL} 8, column place_name"]
+
+
+def test_events_are_counted_as_prepared_or_skipped():
+    rows = [_row(5, "Umzug", "Gießen"), _row(6, "", "Koblenz"), _row(7, "Zug", "")]
+
+    events = collect_events(rows)
+
+    assert (events.prepared, events.skipped) == (1, 2)
 
 
 def test_trailing_question_mark_does_not_split_a_location():
@@ -89,43 +120,51 @@ def test_trailing_question_mark_does_not_split_a_location():
 
     assert set(usage) == {"Genua", "Gießen", "?"}
     assert usage["Genua"] == [
-        "chronotopoi_test.xlsx [Test] row 5",
-        "chronotopoi_test.xlsx [Test] row 6",
+        f"{CELL} 5, column place_name",
+        f"{CELL} 6, start location (previous place)",
     ]
     assert usage["Gießen"] == [
-        "chronotopoi_test.xlsx [Test] row 6",
-        "chronotopoi_test.xlsx [Test] row 7",
+        f"{CELL} 6, column place_name",
+        f"{CELL} 7, start location (previous place)",
     ]
 
 
-def test_only_unplaceable_names_are_errors():
-    report = Report()
-    usage = {
-        "Gießen": ["row 1"],
-        "Genua": ["row 2"],
-        "Koblenz": ["row 3"],
-        "Unknown Canonical Place": ["row 4"],
+def test_place_check_combines_event_and_rebuild_names(monkeypatch):
+    """Only failed names are findings; the others are counted in the statistics."""
+    rebuild = {
+        "Gießen": ["location rebuild: chronotopi workbooks under data/"],
+        "Koblenz": ["locations.xlsx, location column"],
+        "Another Unknown": ["location rebuild: metadati workbooks under data/"],
     }
+    monkeypatch.setattr(places, "_rebuild_names", lambda: rebuild)
+    rows = [
+        _row(5, "Umzug", "Gießen", start_location="Genua"),
+        _row(6, "Brief", "Unknown Canonical Place"),
+    ]
+    report = Report()
 
-    check_locations(report, _importer(), usage)
+    check_places(report, _importer(), None, rows)
 
-    assert report.count(ERROR) == 1
-    assert "Unknown Canonical Place" in report.findings[0].message
-    assert report.count(INFO) == 1
-    assert "Gießen" not in report.findings[0].message
-    assert "Genua" not in report.findings[0].message
-    assert "Koblenz" not in report.findings[0].message
+    errors = {finding.value: finding for finding in report.findings}
+    assert set(errors) == {"Unknown Canonical Place", "Another Unknown"}
+    assert report.count(ERROR) == 2
+    assert errors["Unknown Canonical Place"].uses == (f"{CELL} 6, column place_name",)
+    assert errors["Another Unknown"].uses == (
+        "location rebuild: metadati workbooks under data/",
+    )
+    assert errors["Another Unknown"].code == "PLACE-UNRESOLVED"
+    stats = report.stats
+    assert stats.locations[OUTCOME_DIRECT] == 1
+    assert stats.locations[OUTCOME_SUPPLEMENTAL] == 1
+    assert stats.locations[OUTCOME_UNMAPPED] == 1
+    assert stats.locations[OUTCOME_FAILED] == 2
+    assert (stats.events_prepared, stats.events_skipped) == (2, 0)
 
 
 def test_missing_importer_is_an_error_so_a_skipped_check_is_not_clean():
     report = Report()
 
-    check_colocation(report, None, [])
+    check_places(report, None, None, [])
 
     assert report.count(ERROR) == 1
-    assert "skipped" in report.findings[0].message
-
-
-def test_describe_uses_names_the_first_uses_and_counts_the_rest():
-    assert describe_uses(["a", "b"]) == "a; b"
-    assert describe_uses(["a", "b", "c", "d"]) == "a; b and 2 more"
+    assert report.findings[0].code == "PLACE-SKIPPED"

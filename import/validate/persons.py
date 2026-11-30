@@ -29,7 +29,7 @@ from taxonomy import Taxonomy
 from utils import clean_str
 from validate import paths
 from validate.report import ERROR, PERSONS, WARNING, Report
-from validate.synonyms import PersonSynonyms
+from validate.synonyms import PersonSynonyms, key_location
 
 
 @dataclass(frozen=True)
@@ -61,13 +61,18 @@ def check_person_associations(report: Report, workbooks: Sequence[Path]) -> None
             report.add(
                 ERROR,
                 PERSONS,
-                f"{chrono}: name does not follow chronotopoi_<name>.xlsx; augmentation stops at this workbook",
+                "PERSON-WORKBOOK-NAME",
+                "the name does not follow chronotopoi_<name>.xlsx; augmentation stops at this workbook",
+                value=chrono,
             )
         elif metadata not in metadata_files:
             report.add(
                 ERROR,
                 PERSONS,
-                f"{chrono}: expected {metadata} is missing from {paths.SOURCE_DIR.name}; augmentation stops at this workbook",
+                "PERSON-METADATA-MISSING",
+                f"the expected {metadata} is missing from {paths.SOURCE_DIR.name}; augmentation stops at this workbook",
+                value=chrono,
+                hint=f"add {metadata}",
             )
         else:
             paired.add(metadata)
@@ -75,7 +80,9 @@ def check_person_associations(report: Report, workbooks: Sequence[Path]) -> None
         report.add(
             WARNING,
             PERSONS,
-            f"{metadata}: not paired with any chronotopi workbook; its person is not placed under Personae",
+            "PERSON-METADATA-UNPAIRED",
+            "not paired with any chronotopi workbook; its person is not placed under Personae",
+            value=metadata,
         )
 
 
@@ -110,7 +117,15 @@ def read_metadata_records(report: Report) -> dict[str, MetadatiRecord]:
         try:
             records[path.name] = read_person_record(path)
         except Exception as exc:
-            report.add(ERROR, PERSONS, f"{path.name}: metadata cannot be read ({exc})")
+            report.add(
+                ERROR,
+                PERSONS,
+                "PERSON-METADATA-UNREADABLE",
+                f"metadata cannot be read ({exc})",
+                value=path.name,
+                where=paths.display(path),
+            )
+    report.stats.metadata_records = len(records)
     return records
 
 
@@ -135,7 +150,9 @@ def check_metadata_records(
             report.add(
                 WARNING,
                 PERSONS,
-                f"{file_name}: no metadata identifier (Metadaten ID) found",
+                "PERSON-NO-IDENTIFIER",
+                "no metadata identifier (Metadaten ID) found",
+                value=file_name,
             )
         given = person.get("given_name")
         family = person.get("family_name")
@@ -143,8 +160,10 @@ def check_metadata_records(
             report.add(
                 WARNING,
                 PERSONS,
-                f"{file_name}: main name is missing or a placeholder "
-                f"(given {clean_str(given)!r}, family {clean_str(family)!r})",
+                "PERSON-NAME-MISSING",
+                "the main name is missing or a placeholder",
+                value=f"given {clean_str(given)!r}, family {clean_str(family)!r}",
+                where=file_name,
             )
         if person.get("birth_date_interval") is None:
             raw = raw_birth_date(paths.SOURCE_DIR / file_name)
@@ -152,14 +171,20 @@ def check_metadata_records(
                 report.add(
                     WARNING,
                     PERSONS,
-                    f"{file_name}: birth date {raw!r} cannot be parsed; it is not compared with chronotopi",
+                    "PERSON-BIRTH-DATE-UNPARSED",
+                    "the birth date cannot be parsed; it is not compared with chronotopi",
+                    value=raw,
+                    where=f"{file_name} [Scheda individuale] Geburtsdatum",
                 )
     for identifier, files in owners.items():
         if len(files) > 1:
             report.add(
                 ERROR,
                 PERSONS,
-                f"identifier {identifier} is used by {', '.join(sorted(files))}",
+                "PERSON-IDENTIFIER-SHARED",
+                "the identifier is used by several metadata workbooks; the import looks up people by it",
+                value=identifier,
+                uses=sorted(files),
             )
 
 
@@ -177,7 +202,13 @@ def augment_dry_run(
     try:
         return augment_personae_taxonomy(taxonomy, overview, data_root=paths.SOURCE_DIR)
     except (PersonTaxonomyError, OSError, KeyError, ValueError) as exc:
-        report.add(ERROR, PERSONS, f"augmentation failed: {exc}")
+        report.add(
+            ERROR,
+            PERSONS,
+            "PERSON-AUGMENT-FAILED",
+            f"augmentation failed: {exc}",
+            where=paths.display(paths.SOURCE_DIR),
+        )
         return None
 
 
@@ -196,14 +227,16 @@ def check_person_placement(
     also a WARNING. Sheets whose names start with an underscore are skipped, as in
     the notebook.
     """
-    name = PERSON_TAXONOMY_SYNONYMS_PATH.name
+    name = PERSON_TAXONOMY_SYNONYMS_PATH
     for pair in synonyms.aliases:
         if person_taxonomy_key(pair.source) not in person_aliases:
             report.add(
                 WARNING,
                 PERSONS,
-                f"{name}: alias {pair.source!r} -> {pair.target!r} is ignored; "
-                "its target is not a Personae leaf and no sheet uses it",
+                "PERSON-ALIAS-IGNORED",
+                f"the alias to {pair.target!r} is ignored; its target is not a Personae leaf and no sheet uses it",
+                value=pair.source,
+                where=key_location(name, "aliases", pair.source),
             )
     occurrences = _occurrences_for(taxonomy)
     parent_indexes = {
@@ -237,6 +270,9 @@ def check_person_placement(
             report.add(
                 WARNING,
                 PERSONS,
-                f"{workbook} [{sheet}]: no metadata record, MAXQDA person, or alias matches; "
-                "the sheet becomes a raw Personae leaf",
+                "PERSON-RAW-LEAF",
+                "no metadata record, MAXQDA person, or alias matches; the sheet becomes a raw Personae leaf",
+                value=sheet,
+                where=f"{workbook} [{sheet}]",
+                hint="add an alias in person_taxonomy_synonyms.json or fix the sheet name",
             )
