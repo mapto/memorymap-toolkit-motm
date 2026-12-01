@@ -20,9 +20,11 @@ calls itself; every write happens inside the injected concept creator.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Mapping
 
+from family_taxonomy import FamilyAugmentation
+from family_taxonomy.importing import concept_for_family_role, family_node_keys
 from locations import (
     taxonomy_alias,
     taxonomy_label_key,
@@ -30,6 +32,7 @@ from locations import (
     taxonomy_match_excluded,
 )
 from person_taxonomy import person_taxonomy_key
+from person_taxonomy.import_aliases import validated_person_aliases
 from taxonomy import Taxonomy, TaxonomyError, TaxonomyNode, _extract_key, _label_key
 from timespan import cell_span, time_level
 from timespan_model import MONTH_NAMES_DE
@@ -68,9 +71,11 @@ class TaxonomyImport:
     matching nodes, including supplemental location nodes. ``aliases`` maps
     normalized source vocabulary to taxonomy paths, and ``person_aliases`` maps
     normalized person spellings to canonical Personae labels. The
-    ``create_concept`` callable is kept for supplemental locations. Only
-    ``ensure_location_concept`` creates concepts; the ``resolve_*`` methods
-    return None for unknown labels.
+    ``create_concept`` callable is kept for supplemental nodes. Only
+    ``ensure_location_concept`` and ``ensure_family_concept`` create concepts;
+    the ``resolve_*`` methods return None for unknown labels. ``family`` is the
+    ``FamilyAugmentation`` that resolves family roles, and ``family_keys`` maps
+    each family role key to its node key in ``ids_by_key``.
     """
 
     taxonomy: Taxonomy
@@ -79,6 +84,8 @@ class TaxonomyImport:
     aliases: dict[str, tuple[str, ...]]
     person_aliases: dict[str, str]
     create_concept: ConceptCreator
+    family: FamilyAugmentation | None = None
+    family_keys: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def resolve_concept(self, label: str, top_level: str | None = None) -> int | None:
         """Resolve a source label to its taxonomy concept ID.
@@ -358,12 +365,47 @@ class TaxonomyImport:
         canonical = self.person_aliases.get(key, label)
         return self.resolve_concept(canonical, "Personae")
 
+    def resolve_family_role(self, label: str) -> int | None:
+        """Resolve a source family spelling to its concept ID, without creating.
+
+        Returns None when no family augmentation is set, the spelling is unknown,
+        or its supplemental node has not been created yet.
+        """
+        if self.family is None:
+            return None
+        return concept_for_family_role(self, self.family.resolve(label))
+
+    def ensure_family_concept(self, label: str) -> int | None:
+        """Resolve a family spelling, creating its supplemental node when needed.
+
+        Returns None when no family augmentation is set or the spelling is
+        unknown. Unknown spellings are never created.
+        """
+        if self.family is None:
+            return None
+        return concept_for_family_role(self, self.family.resolve(label), create=True)
+
+    def ensure_family_role_suffix(self, suffix: str) -> int | None:
+        """Resolve a belege role suffix such as ``father`` to its concept ID.
+
+        A suffix is the text after the last ``_`` in a ``mentioned_persons``
+        token. Returns None when no family augmentation is set or the suffix is
+        unknown, including ``self``. A supplemental role is created when needed.
+        """
+        if self.family is None:
+            return None
+        return concept_for_family_role(
+            self, self.family.resolve_suffix(suffix), create=True
+        )
+
 
 def import_taxonomy(
     taxonomy: Taxonomy,
     create_concept: ConceptCreator,
     *,
     person_aliases: Mapping[str, str] | None = None,
+    family: FamilyAugmentation | None = None,
+    top_level: str | None = None,
 ) -> TaxonomyImport:
     """Persist taxonomy nodes parent-first and return their resolved IDs.
 
@@ -383,6 +425,11 @@ def import_taxonomy(
         person_aliases: Source spelling to canonical Personae label, usually
             ``augment_personae_taxonomy(...).aliases``. Conflicting entries,
             unknown targets, and non-leaf targets are rejected.
+        family: ``augment_family_taxonomy(...)`` result. Every role of the MAXQDA
+            tree must be a node of the F branch of ``taxonomy``.
+        top_level: When set, only the nodes under this top-level category, such
+            as ``"F"``, are imported. Later calls without it reuse those
+            concepts, because the creator matches on label and parent.
 
     Returns:
         A :class:`TaxonomyImport` holding the ID of every node and the
@@ -390,45 +437,19 @@ def import_taxonomy(
 
     Raises:
         TaxonomyError: For duplicate labels within a top-level category, invalid
-            person aliases, or a ``create_concept`` call that returns None.
+            person aliases, a family role that is not in the F branch, or a
+            ``create_concept`` call that returns None.
     """
     nodes = taxonomy.concept_nodes()
+    if top_level is not None:
+        wanted = _label_key(_extract_key(top_level))
+        nodes = [
+            node for node in nodes if _label_key(_extract_key(node.top_level)) == wanted
+        ]
     ids_by_key: dict[tuple[str, ...], int] = {}
     nodes_by_key = {node.key: node for node in nodes}
-    normalized_person_aliases: dict[str, str] = {}
-    personae_nodes = [
-        node
-        for node in nodes
-        if _label_key(_extract_key(node.top_level)) == _label_key("Personae")
-    ]
-    personae_labels = {_label_key(node.label) for node in personae_nodes}
-    personae_parent_keys = {
-        node.parent_key for node in personae_nodes if node.parent_key is not None
-    }
-    personae_leaf_labels = {
-        _label_key(node.label)
-        for node in personae_nodes
-        if node.parent_key is not None and node.key not in personae_parent_keys
-    }
-    for source, target in (person_aliases or {}).items():
-        source_key = person_taxonomy_key(source)
-        target_label = target.strip()
-        if not source_key or not target_label:
-            continue
-        previous = normalized_person_aliases.get(source_key)
-        if previous and _label_key(previous) != _label_key(target_label):
-            raise TaxonomyError(
-                f"Conflicting person aliases for {source!r}: {previous!r} and {target_label!r}"
-            )
-        if _label_key(target_label) not in personae_labels:
-            raise TaxonomyError(
-                f"Person alias target {target_label!r} is not in the Personae taxonomy"
-            )
-        if _label_key(target_label) not in personae_leaf_labels:
-            raise TaxonomyError(
-                f"Person alias target {target_label!r} is not a Personae leaf"
-            )
-        normalized_person_aliases[source_key] = target_label
+    normalized_person_aliases = validated_person_aliases(nodes, person_aliases)
+    family_keys = family_node_keys(nodes, family)
 
     for node in nodes:
         parent_id = ids_by_key.get(node.parent_key) if node.parent_key else None
@@ -446,4 +467,23 @@ def import_taxonomy(
         aliases=taxonomy.import_aliases(),
         person_aliases=normalized_person_aliases,
         create_concept=create_concept,
+        family=family,
+        family_keys=family_keys,
+    )
+
+
+def import_family_branch(
+    family: FamilyAugmentation, create_concept: ConceptCreator
+) -> TaxonomyImport:
+    """Persist only the F branch, so family roles resolve before the full import.
+
+    Metadati and belege run before the chronotopi notebook imports the whole
+    taxonomy. This creates the nodes of ``family.taxonomy`` under the F root,
+    parents first, with the same identity keys as ``import_taxonomy``. The later
+    full import reuses those concepts, because ``get_or_create_concept`` matches
+    on label and parent. Returns a :class:`TaxonomyImport` whose family
+    resolvers work and whose other resolvers see only the F nodes.
+    """
+    return import_taxonomy(
+        family.taxonomy, create_concept, family=family, top_level="F"
     )

@@ -33,8 +33,6 @@ from person_taxonomy.hierarchy import (
     _hierarchy_from_occurrences,
     _is_collective_label,
     _is_personae_occurrence,
-    _occurrences_for,
-    _parent_first_occurrences,
 )
 from person_taxonomy.keys import (
     _NAME_PLACEHOLDERS,
@@ -75,8 +73,6 @@ __all__ = [
     "_is_collective_label",
     "_is_personae_occurrence",
     "_metadata_name_variants",
-    "_occurrences_for",
-    "_parent_first_occurrences",
     "_read_person_taxonomy_synonyms",
     "augment_personae_taxonomy",
     "canonical_person_name",

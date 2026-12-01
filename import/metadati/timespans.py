@@ -16,6 +16,7 @@ Person's lifespan, and DELETE a Timespan that no Person references any more.
 from __future__ import annotations
 
 from api_client import BASE_URL, SESSION, api_get, api_post
+from models import PersonRecord
 from timespan import parse_timespan
 
 # ---------------------------------------------------------------------------
@@ -59,17 +60,17 @@ def get_or_create_timespan(start=None, end=None):
 # ---------------------------------------------------------------------------
 
 
-def _data_date_interval(data, field_name, value):
+def _data_date_interval(data: PersonRecord, field_name, value):
     """Return the (start, end) precision interval of one incoming date.
 
-    Prefers the ``<field_name>_date_interval`` pair that ``values`` stored on the
-    record, so that a bare year keeps its full range. Falls back to parsing
+    Prefers the ``<field_name>_date_interval`` pair of the ``PersonRecord``, so
+    that a bare year keeps its full range. Falls back to parsing
     ``value`` when that pair is missing or does not parse. Returns None when the
     value cannot be parsed. Used by ``_maybe_update_lifespan`` to feed
     ``_compatible_date_or_existing``.
     """
-    interval = data.get(f"{field_name}_date_interval")
-    if isinstance(interval, (tuple, list)) and len(interval) == 2:
+    interval = getattr(data, f"{field_name}_date_interval")
+    if interval is not None and len(interval) == 2:
         start = parse_timespan(interval[0])
         end = parse_timespan(interval[1])
         if start.start and end.start:
@@ -120,7 +121,7 @@ def _compatible_date_or_existing(current, incoming, interval, field_name, person
     )
 
 
-def _maybe_update_lifespan(person_id, data):
+def _maybe_update_lifespan(person_id, data: PersonRecord):
     """Fill or refine a Person's lifespan from birth and death dates, safely.
 
     Called by ``people.get_or_create_person`` for every matched Person. Returns
@@ -130,8 +131,8 @@ def _maybe_update_lifespan(person_id, data):
     unchanged. When the lifespan changes, the Person is PATCHed to the new
     Timespan, and the old one is deleted if no other Person references it.
     """
-    birth = data.get("birth_date")
-    death = data.get("death_date")
+    birth = data.birth_date
+    death = data.death_date
     if not birth and not death:
         return
     person = SESSION.get(f"{BASE_URL}/persons/{person_id}/").json()

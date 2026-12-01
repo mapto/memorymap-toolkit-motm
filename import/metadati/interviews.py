@@ -23,7 +23,7 @@ from api_client import (
 )
 from metadati.people import get_or_create_person
 from metadati.values import parse_name
-from models import Interview
+from models import Interview, PersonRecord
 from utils import is_empty
 
 # ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ def create_interview(person_id, interview: Interview):
     if not is_empty(interview.interviewer):
         given, family = parse_name(interview.interviewer)
         interviewer_id = get_or_create_person(
-            {"given_name": given, "family_name": family}
+            PersonRecord(given_name=given, family_name=family)
         )
 
     url_id = get_or_create_url(interview.url) if interview.url else None

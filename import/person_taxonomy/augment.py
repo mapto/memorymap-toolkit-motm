@@ -31,8 +31,6 @@ from person_taxonomy.hierarchy import (
     _hierarchy_from_occurrences,
     _is_collective_label,
     _is_personae_occurrence,
-    _occurrences_for,
-    _parent_first_occurrences,
 )
 from person_taxonomy.keys import _clean_name, is_placeholder_name, person_taxonomy_key
 from person_taxonomy.model import (
@@ -47,7 +45,14 @@ from person_taxonomy.result import (
     _personae_leaf_labels,
 )
 from person_taxonomy.synonyms import load_person_taxonomy_synonyms
-from taxonomy import Taxonomy, TaxonomyOccurrence, _extract_key, _label_key
+from taxonomy import (
+    Taxonomy,
+    TaxonomyOccurrence,
+    _extract_key,
+    _label_key,
+    occurrences_for,
+    parent_first_occurrences,
+)
 
 
 @dataclass(frozen=True)
@@ -77,7 +82,7 @@ class _PersonaeMerger:
         self.aliases: dict[str, str] = dict(config.aliases)
         self.explicit_alias_keys = set(self.aliases)
         self.referenced_alias_keys: set[str] = set()
-        self.occurrences = _occurrences_for(taxonomy)
+        self.occurrences = occurrences_for(taxonomy)
         self.personae_root_index = self._find_or_add_personae_root()
         self.parent_indexes: set[int] = {
             occurrence.parent_index
@@ -400,7 +405,7 @@ class _PersonaeMerger:
 
     def build(self) -> PersonaeAugmentation:
         """Return the merged taxonomy and the normalized alias table."""
-        occurrences = _parent_first_occurrences(self.occurrences)
+        occurrences = parent_first_occurrences(self.occurrences)
         personae_root_index = next(
             index
             for index, occurrence in enumerate(occurrences)

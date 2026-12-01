@@ -12,7 +12,9 @@ A row's ``mentioned_persons`` cell usually names a Person by its
 ``identifier``, but some sheets instead use a per-interview role label such as
 ``IS_E_00002_self``. The ``_self`` label is resolved to the row's own
 Interview's interviewee; other role labels (mother, father, ...) have no
-Person record to link to and are left unresolved.
+Person record to link to, so they add no Person. When a ``role_concept_resolver``
+is given, each such suffix instead adds its family role concept (for example
+``mother`` adds Mutter) to the citation's concepts.
 
 The ``markierung`` (classification) cell names a highlight color, which is
 converted to an editorial priority rank at import time rather than stored as
@@ -51,6 +53,7 @@ from api_client import (
     parse_interview_id_from_quelle,
     upsert_interviews,
 )
+from belege_roles import BelegeResolvers, mentioned_tokens, role_concept_ids
 from utils import clean_str, is_empty
 
 # Some belege sheets name mentioned persons with a per-interview role label
@@ -59,6 +62,7 @@ from utils import clean_str, is_empty
 # own interviewee. Other roles (mother, father, ...) have no Person record to
 # link to and are left unresolved.
 SELF_MENTION_RE = re.compile(r"_self\s*$", re.IGNORECASE)
+
 
 # The ``markierung`` cell marks a quote's highlight color, which is imported
 # as an editorial priority rank instead of the raw color name: gelb (yellow
@@ -230,11 +234,7 @@ def resolve_people_mentioned(
     Interview's interviewee via ``interviewee_map``. Other role labels
     (mother, father, ...) have no Person record and are dropped.
     """
-    tokens = [
-        token.strip()
-        for token in mentioned.replace("\n", ",").split(",")
-        if token.strip()
-    ]
+    tokens = mentioned_tokens(mentioned)
     if not tokens:
         return None
     person_id = person_map.get(tokens[0])
@@ -247,8 +247,34 @@ def resolve_people_mentioned(
     return None
 
 
+def extraction_concept_ids(
+    row: dict, mentioned: str, resolvers: BelegeResolvers
+) -> list[int]:
+    """Resolve a row's topics and mentioned-person roles to concept IDs.
+
+    Topics come first, in cell order, resolved with
+    ``resolvers.topic_concept_resolver`` or, by default,
+    ``get_or_create_concept``. The role concepts from ``mentioned`` follow when a
+    ``role_concept_resolver`` is set. Unresolved values are dropped and
+    duplicates are removed, keeping first-seen order.
+    """
+    topic_resolver = resolvers.topic_concept_resolver or get_or_create_concept
+    concept_ids = []
+    for topic in clean_str(row["concepts"]).split(","):
+        if not is_empty(topic):
+            concept_id = topic_resolver(topic.strip())
+            if concept_id:
+                concept_ids.append(concept_id)
+    if mentioned and resolvers.role_concept_resolver:
+        concept_ids.extend(role_concept_ids(mentioned, resolvers.role_concept_resolver))
+    return list(dict.fromkeys(concept_ids))
+
+
 def build_extraction_payload(
-    row: dict, person_map: dict[str, int], interviewee_map: dict[str, int] | None = None
+    row: dict,
+    person_map: dict[str, int],
+    interviewee_map: dict[str, int] | None = None,
+    resolvers: BelegeResolvers | None = None,
 ) -> dict | None:
     """Build one Extraction payload, excluding its Interview foreign key.
 
@@ -257,10 +283,13 @@ def build_extraction_payload(
     ``people_mentioned`` is resolved by ``resolve_people_mentioned``.
     ``priority`` is resolved by ``resolve_priority`` from the raw
     ``classification`` cell and omitted when it doesn't map to a known rank.
-    Each comma-separated topic goes through ``get_or_create_concept``, which
-    makes API calls, and topics that resolve to no ID are omitted. The
-    Interview foreign key is added later by ``attach_interview_ids``.
+    Each comma-separated topic goes through ``resolvers.topic_concept_resolver``
+    or, by default, ``get_or_create_concept``, which makes API calls, and topics
+    that resolve to no ID are omitted. With a ``role_concept_resolver``, the
+    role suffixes of ``mentioned_persons`` add family role concepts after the
+    topics. The Interview foreign key is added later by ``attach_interview_ids``.
     """
+    resolvers = resolvers or BelegeResolvers()
     identifier = clean_str(row["identifier"])
     if not identifier:
         return None
@@ -287,12 +316,7 @@ def build_extraction_payload(
         if person_id:
             payload["people_mentioned"] = person_id
 
-    concept_ids = []
-    for topic in clean_str(row["concepts"]).split(","):
-        if not is_empty(topic):
-            concept_id = get_or_create_concept(topic.strip())
-            if concept_id:
-                concept_ids.append(concept_id)
+    concept_ids = extraction_concept_ids(row, mentioned, resolvers)
     if concept_ids:
         payload["concepts"] = concept_ids
     return payload
@@ -302,6 +326,7 @@ def prepare_belege_payloads(
     rows: list[dict],
     person_map: dict[str, int],
     interviewee_map: dict[str, int] | None = None,
+    resolvers: BelegeResolvers | None = None,
 ) -> tuple[list[dict], list[tuple[str | None, dict]]]:
     """Prepare Interview payloads and citation payloads separately.
 
@@ -321,7 +346,9 @@ def prepare_belege_payloads(
         interview_payload = build_row_interview_payload(row, person_map)
         if interview_payload:
             interview_payloads.append(interview_payload)
-        extraction_payload = build_extraction_payload(row, person_map, interviewee_map)
+        extraction_payload = build_extraction_payload(
+            row, person_map, interviewee_map, resolvers
+        )
         if extraction_payload:
             extraction_payloads.append((archive_id_for_row(row), extraction_payload))
     return interview_payloads, extraction_payloads
@@ -390,7 +417,11 @@ def bulk_upsert_extractions(payloads: list[dict]) -> tuple[list[int], list[str]]
     return results, errors
 
 
-def import_belege(xlsx_path: str | Path, sheet_name: str = "Belege") -> list[int]:
+def import_belege(
+    xlsx_path: str | Path,
+    sheet_name: str = "Belege",
+    resolvers: BelegeResolvers | None = None,
+) -> list[int]:
     """Import Belege rows and link each citation to its Interview source.
 
     The steps run in order: read the rows, load the Person, Interview, and
@@ -404,6 +435,8 @@ def import_belege(xlsx_path: str | Path, sheet_name: str = "Belege") -> list[int
     raised. A missing file raises ``FileNotFoundError``, a missing sheet raises
     ``KeyError``, and HTTP errors from the list requests or from concept creation
     propagate. Returns the IDs of the created and updated Extractions.
+    ``resolvers`` is a ``BelegeResolvers`` that replaces the topic lookup and adds
+    family role concepts, as ``prepare_belege_payloads`` passes it on.
     """
     xlsx_path = Path(xlsx_path)
     rows = read_belege_rows(xlsx_path, sheet_name)
@@ -411,7 +444,7 @@ def import_belege(xlsx_path: str | Path, sheet_name: str = "Belege") -> list[int
     interview_map = load_interview_map()
     interviewee_map = load_interview_interviewee_map()
     interview_payloads, prepared_payloads = prepare_belege_payloads(
-        rows, person_map, interviewee_map
+        rows, person_map, interviewee_map, resolvers
     )
 
     created_interviews, errors = upsert_interviews(interview_payloads)

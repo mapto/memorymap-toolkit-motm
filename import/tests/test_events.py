@@ -145,17 +145,21 @@ class TestEventHelpers:
         assert events.resolve_event_concepts(
             row,
             protagonist="Ada",
-            concept_resolver=resolve,
-            time_concept_resolver=lambda label, start, end: (
-                f"time:{label}|{start}|{end}"
+            resolvers=events.EventResolvers(
+                concept_resolver=resolve,
+                time_concept_resolver=lambda label, start, end: (
+                    f"time:{label}|{start}|{end}"
+                ),
+                person_concept_resolver=lambda label: f"person:{label}",
+                relative_role_concept_resolver=lambda label: f"role:{label}",
             ),
-            person_concept_resolver=lambda label: f"person:{label}",
         ) == [
             "concept:birth",
             "concept:train",
             "concept:alte_heimat",
             "time:1933|1933-01-01|",
             "person:Ada",
+            "role:Ada",
         ]
 
     def test_create_event_timespan_preserves_certainty(self, monkeypatch):

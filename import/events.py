@@ -19,6 +19,7 @@ Example, as the notebook calls it::
             location_concept_resolver=taxonomy_import.resolve_location_exact,
             time_concept_resolver=taxonomy_import.ensure_time_period,
             person_concept_resolver=taxonomy_import.resolve_person,
+            relative_role_concept_resolver=relative_roles,
         ),
     )
 """
@@ -261,44 +262,47 @@ def create_event_timespan(row):
     return timespan_id, date_certainty
 
 
-def resolve_event_concepts(
-    row,
-    protagonist=None,
-    concept_resolver=None,
-    time_concept_resolver=None,
-    person_concept_resolver=None,
-):
+def resolve_event_concepts(row, protagonist=None, resolvers=None):
     """Resolve the row's categories, date label, and protagonist to concept IDs.
 
     Categories come from ``event_type``, ``transport_mode``, and
-    ``place_category``, in that order. They are resolved with ``concept_resolver``
-    or, by default, ``get_or_create_concept``, which can create a Concept in the
-    API. The date label and the protagonist are added only through their optional
-    resolvers, and only when not already present. Blank and unresolved values are
-    dropped. Duplicate category IDs are not removed. Returns a list of concept IDs.
+    ``place_category``, in that order. They are resolved with
+    ``resolvers.concept_resolver`` or, by default, ``get_or_create_concept``,
+    which can create a Concept in the API. The date label, the protagonist, and
+    the protagonist's family role (for a relative of the main person) are added
+    only through their optional resolvers in ``resolvers`` (an ``EventResolvers``),
+    and only when not already present. Blank and unresolved values are dropped.
+    Duplicate category IDs are not removed. Returns a list of concept IDs.
     """
+    resolvers = resolvers or EventResolvers()
     categories = []
     for field in ["event_type", "transport_mode", "place_category"]:
         value = clean_str(row.get(field, ""))
         if value:
             categories.append(value)
 
-    resolver = concept_resolver or get_or_create_concept
+    resolver = resolvers.concept_resolver or get_or_create_concept
     concept_ids = [
         concept_id for concept_id in (resolver(c) for c in categories) if concept_id
     ]
-    if time_concept_resolver:
-        time_concept_id = time_concept_resolver(
+    if resolvers.time_concept_resolver:
+        time_concept_id = resolvers.time_concept_resolver(
             clean_str(row.get("date_label", "")),
             clean_str(row.get("date_start", "")),
             clean_str(row.get("date_end", "")),
         )
         if time_concept_id and time_concept_id not in concept_ids:
             concept_ids.append(time_concept_id)
-    if person_concept_resolver and protagonist:
-        person_concept_id = person_concept_resolver(protagonist)
-        if person_concept_id and person_concept_id not in concept_ids:
-            concept_ids.append(person_concept_id)
+    if protagonist:
+        for person_resolver in (
+            resolvers.person_concept_resolver,
+            resolvers.relative_role_concept_resolver,
+        ):
+            if not person_resolver:
+                continue
+            person_concept_id = person_resolver(protagonist)
+            if person_concept_id and person_concept_id not in concept_ids:
+                concept_ids.append(person_concept_id)
     return concept_ids
 
 
@@ -329,7 +333,9 @@ class EventResolvers(NamedTuple):
     ``concept_resolver`` maps each category label. ``location_concept_resolver``
     maps a location name, ``time_concept_resolver`` maps ``date_label`` together
     with the ``date_start`` and ``date_end`` cells, and
-    ``person_concept_resolver`` maps the protagonist. ``None`` for
+    ``person_concept_resolver`` maps the protagonist, and
+    ``relative_role_concept_resolver`` maps the protagonist to the family role
+    concept of a relative, or to None for anyone else. ``None`` for
     ``concept_resolver`` falls back to ``get_or_create_concept``; ``None`` for any
     other field adds no concept of that kind.
     """
@@ -338,6 +344,7 @@ class EventResolvers(NamedTuple):
     location_concept_resolver: Callable[[str], Any] | None = None
     time_concept_resolver: Callable[[str, str, str], Any] | None = None
     person_concept_resolver: Callable[[str], Any] | None = None
+    relative_role_concept_resolver: Callable[[str], Any] | None = None
 
 
 class EventLinks(NamedTuple):
@@ -442,13 +449,7 @@ def create_event_from_row(
     )
     print(f"Lifecycle: {lifecycle}")
 
-    concept_ids = resolve_event_concepts(
-        row,
-        protagonist=protagonist,
-        concept_resolver=resolvers.concept_resolver,
-        time_concept_resolver=resolvers.time_concept_resolver,
-        person_concept_resolver=resolvers.person_concept_resolver,
-    )
+    concept_ids = resolve_event_concepts(row, protagonist, resolvers)
 
     # Resolve the protagonist to a Person
     person_id = get_person_id(protagonist, protagonist)

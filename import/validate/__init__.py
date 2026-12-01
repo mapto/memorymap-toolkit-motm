@@ -18,7 +18,7 @@ The implementation is split by concern, and ``cli`` runs the modules in order.
 ``report`` holds the findings and the statistics, ``paths`` the folders, and
 ``rows`` the cell helpers. ``files``, ``taxonomy_checks``, ``synonyms`` with
 ``synonym_readers``, ``places`` with ``colocation``, ``persons``, ``sheets``,
-``values``, ``fields``, and ``biographies`` each hold the checks of one kind of
+``values``, ``fields``, ``family``, and ``biographies`` each hold the checks of one kind of
 source.
 
 Every finding is a block with a stable code, the offending value, where it is

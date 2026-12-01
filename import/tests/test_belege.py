@@ -7,6 +7,7 @@ from openpyxl import Workbook, load_workbook
 
 import belege
 from api_client import normalize_interview_date
+from belege_roles import BelegeResolvers
 
 DATA_DIR = Path(__file__).parents[2] / "data" / "nuove schede"
 CURRENT_WORKBOOKS = tuple(
@@ -341,3 +342,41 @@ def test_all_rows_from_current_workbook_are_imported(workbook_path, api_stub):
     assert [payload["identifier"] for payload in payloads] == [
         belege.clean_str(row[0]) for row in rows
     ]
+
+
+ROLE_IDS = {"father": 7, "mother": 8}
+
+
+def test_injected_topic_resolver_replaces_the_default(api_stub):
+    resolvers = BelegeResolvers(topic_concept_resolver=lambda label: len(label))
+
+    ids = belege.extraction_concept_ids({"concepts": "Topic A, Topic"}, "", resolvers)
+
+    assert ids == [7, 5]
+    assert api_stub["concepts"] == []
+
+
+def test_default_resolvers_use_get_or_create_concept_and_dedupe(api_stub):
+    ids = belege.extraction_concept_ids(
+        {"concepts": "Topic A, Topic A, "}, "", BelegeResolvers()
+    )
+
+    assert ids == ["concept:Topic A"]
+
+
+def test_role_suffixes_add_each_family_concept_once_after_the_topics(api_stub):
+    resolvers = BelegeResolvers(role_concept_resolver=ROLE_IDS.get)
+
+    ids = belege.extraction_concept_ids(
+        {"concepts": "Topic A"}, "A_self, A_father, B_father, A_mother", resolvers
+    )
+
+    assert ids == ["concept:Topic A", 7, 8]
+
+
+def test_role_suffixes_add_nothing_without_a_role_resolver(api_stub):
+    ids = belege.extraction_concept_ids(
+        {"concepts": "Topic A"}, "A_father", BelegeResolvers()
+    )
+
+    assert ids == ["concept:Topic A"]

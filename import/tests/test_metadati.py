@@ -12,7 +12,7 @@ import metadati.people
 import metadati.relationships
 import person_taxonomy
 import person_taxonomy.synonyms
-from models import MetadatiRecord
+from models import MetadatiRecord, PersonRecord
 
 
 def test_clean_value_returns_none_for_empty_values():
@@ -251,11 +251,32 @@ def test_maybe_update_lifespan_keeps_existing_date_confirmed_by_partial_metadata
 
     metadati._maybe_update_lifespan(
         7,
-        {
-            "birth_date": "1924-01-01",
-            "birth_date_interval": ("1924-01-01", "1924-12-31"),
-        },
+        PersonRecord(
+            birth_date="1924-01-01", birth_date_interval=("1924-01-01", "1924-12-31")
+        ),
     )
+
+
+def test_maybe_update_lifespan_without_interval_rejects_the_same_partial_date(
+    monkeypatch,
+):
+    """The partial date only matches when its interval is passed along."""
+    responses = {
+        f"{api_client.BASE_URL}/persons/7/": {"lifespan": 9},
+        f"{api_client.BASE_URL}/timespans/9/": {"start": "1924-10-30", "end": None},
+    }
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    monkeypatch.setattr(api_client.SESSION, "get", lambda url: Response(responses[url]))
+
+    with pytest.raises(ValueError, match="conflicting metadata value"):
+        metadati._maybe_update_lifespan(7, PersonRecord(birth_date="1924-01-01"))
 
 
 def test_maybe_update_lifespan_rejects_a_conflicting_existing_date(monkeypatch):
@@ -276,10 +297,10 @@ def test_maybe_update_lifespan_rejects_a_conflicting_existing_date(monkeypatch):
     with pytest.raises(ValueError, match="conflicting metadata value"):
         metadati._maybe_update_lifespan(
             7,
-            {
-                "birth_date": "1924-10-30",
-                "birth_date_interval": ("1924-10-30", "1924-10-30"),
-            },
+            PersonRecord(
+                birth_date="1924-10-30",
+                birth_date_interval=("1924-10-30", "1924-10-30"),
+            ),
         )
 
 
@@ -317,12 +338,12 @@ def test_get_or_create_person_uses_reviewed_alias_resolution_with_identifier(
     metadati._person_cache.clear()
 
     person_id = metadati.get_or_create_person(
-        {
-            "given_name": "Johanna",
-            "family_name": "Stern",
-            "gender": "female",
-            "occupation_at_source": "Researcher",
-        },
+        PersonRecord(
+            given_name="Johanna",
+            family_name="Stern",
+            gender="female",
+            occupation_at_source="Researcher",
+        ),
         identifier="META-020",
     )
 
@@ -399,7 +420,7 @@ def test_create_relationship_links_unnamed_relative_and_merges_placeholder(
         return {"canonical_id": 49, "merged_ids": duplicate_ids}
 
     def fake_get_or_create_person(data, identifier=None):
-        calls.append(("person", data["given_name"], data["family_name"]))
+        calls.append(("person", data.given_name, data.family_name))
         return 49
 
     monkeypatch.setattr(metadati.relationships, "_relationship_cache", {})
@@ -442,7 +463,7 @@ def test_create_relationship_keeps_unlinked_placeholder_unmerged(monkeypatch):
     calls = []
 
     def fake_get_or_create_person(data, identifier=None):
-        calls.append(("person", data["given_name"], data["family_name"]))
+        calls.append(("person", data.given_name, data.family_name))
         return 14
 
     def fake_post(endpoint, payload, fail_on_error=True):
@@ -485,6 +506,55 @@ def test_create_relationship_keeps_unlinked_placeholder_unmerged(monkeypatch):
                 "description": "",
             },
         ),
+    ]
+
+
+def test_create_relationship_passes_relative_dates_and_intervals_to_person(monkeypatch):
+    records = []
+
+    def fake_get_or_create_person(data, identifier=None):
+        records.append(data)
+        return 14
+
+    monkeypatch.setattr(metadati.relationships, "_relationship_cache", {})
+    monkeypatch.setattr(
+        metadati.relationships, "get_or_create_person", fake_get_or_create_person
+    )
+    monkeypatch.setattr(
+        metadati.relationships, "get_or_create_relationship_type", lambda label: 7
+    )
+    monkeypatch.setattr(
+        metadati.relationships, "api_get", lambda endpoint, params=None: []
+    )
+    monkeypatch.setattr(
+        metadati.relationships,
+        "api_post",
+        lambda endpoint, payload, fail_on_error=True: {"id": 21},
+    )
+
+    metadati.create_relationship(
+        5,
+        {
+            "relation": "Vater",
+            "given_name": "Josef",
+            "family_name": "Stern",
+            "birth_date": "1900-01-01",
+            "birth_date_interval": ("1900-01-01", "1900-12-31"),
+            "death_date": "1970-01-01",
+            "death_date_interval": ("1970-01-01", "1970-12-31"),
+        },
+        "Stern",
+    )
+
+    assert records == [
+        PersonRecord(
+            given_name="Josef",
+            family_name="Stern",
+            birth_date="1900-01-01",
+            birth_date_interval=("1900-01-01", "1900-12-31"),
+            death_date="1970-01-01",
+            death_date_interval=("1970-01-01", "1970-12-31"),
+        )
     ]
 
 
@@ -556,14 +626,14 @@ def test_get_or_create_person_creates_person_with_identifier_and_lifespan(monkey
     monkeypatch.setattr(metadati.people, "api_post", fake_post)
 
     person_id = metadati.get_or_create_person(
-        {
-            "given_name": "Josef",
-            "family_name": "Stern",
-            "gender": "male",
-            "birth_date": "1900-01-01",
-            "death_date": "1970-01-01",
-            "education": "Gymnasium",
-        },
+        PersonRecord(
+            given_name="Josef",
+            family_name="Stern",
+            gender="male",
+            birth_date="1900-01-01",
+            death_date="1970-01-01",
+            education="Gymnasium",
+        ),
         identifier="META-040",
     )
 
@@ -674,7 +744,7 @@ def test_maybe_update_lifespan_fills_missing_lifespan_with_new_timespan(monkeypa
     monkeypatch.setattr(metadati.timespans, "api_get", fake_get)
     monkeypatch.setattr(metadati.timespans, "api_post", fake_post)
 
-    metadati._maybe_update_lifespan(7, {"birth_date": "1924-10-30", "death_date": None})
+    metadati._maybe_update_lifespan(7, PersonRecord(birth_date="1924-10-30"))
 
     assert searches == ["timespans"]
     assert posts == [("timespans", {"start": "1924-10-30", "end": None})]

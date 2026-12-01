@@ -6,15 +6,14 @@ import pytest
 
 import locations.synonyms as synonyms_module
 from locations import location_taxonomy_synonyms
-from taxonomy import ROOT_KEY, Taxonomy, TaxonomyError
+from taxonomy import ROOT_KEY, Hierarchy, Taxonomy, TaxonomyError
 from taxonomy_import import import_taxonomy
 
 
 def test_blank_synonym_target_fails_loading_and_names_the_entry(tmp_path, monkeypatch):
     synonyms_file = tmp_path / "synonyms.json"
     synonyms_file.write_text(
-        json.dumps({"aliases": {"Frankfurt (Main) Hauptbahnhof": ""}}),
-        encoding="utf-8",
+        json.dumps({"aliases": {"Frankfurt (Main) Hauptbahnhof": ""}}), encoding="utf-8"
     )
     monkeypatch.setattr(
         synonyms_module, "LOCATION_TAXONOMY_SYNONYMS_PATH", synonyms_file
@@ -29,37 +28,39 @@ def test_blank_synonym_target_fails_loading_and_names_the_entry(tmp_path, monkey
 
 def test_import_taxonomy_creates_parent_first_and_keeps_cross_category_labels():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: [
-                "GO – geographischer Ort",
-                "Zeitangaben",
-                "Personae",
-                "LL – Lebenslauf",
-                "SR – soziale Räume",
-                "VM – Verkehr & Bewegungsräume",
-                "Sprache(n)",
-                "alte Heimat",
-            ],
-            "GO – geographischer Ort": ["Shared", "Berlin"],
-            "Zeitangaben": ["Shared", "1933"],
-            "Personae": ["Ada"],
-            "LL – Lebenslauf": ["Geburt", "Tod", "Beruf"],
-            "SR – soziale Räume": ["Wohnung / Wohnort"],
-            "VM – Verkehr & Bewegungsräume": ["Zug", "Schiff"],
-            "Sprache(n)": ["Englisch"],
-            "alte Heimat": [],
-            "Shared": [],
-            "Berlin": [],
-            "1933": [],
-            "Ada": [],
-            "Geburt": [],
-            "Tod": [],
-            "Beruf": [],
-            "Wohnung / Wohnort": [],
-            "Zug": [],
-            "Schiff": [],
-            "Englisch": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: [
+                    "GO – geographischer Ort",
+                    "Zeitangaben",
+                    "Personae",
+                    "LL – Lebenslauf",
+                    "SR – soziale Räume",
+                    "VM – Verkehr & Bewegungsräume",
+                    "Sprache(n)",
+                    "alte Heimat",
+                ],
+                "GO – geographischer Ort": ["Shared", "Berlin"],
+                "Zeitangaben": ["Shared", "1933"],
+                "Personae": ["Ada"],
+                "LL – Lebenslauf": ["Geburt", "Tod", "Beruf"],
+                "SR – soziale Räume": ["Wohnung / Wohnort"],
+                "VM – Verkehr & Bewegungsräume": ["Zug", "Schiff"],
+                "Sprache(n)": ["Englisch"],
+                "alte Heimat": [],
+                "Shared": [],
+                "Berlin": [],
+                "1933": [],
+                "Ada": [],
+                "Geburt": [],
+                "Tod": [],
+                "Beruf": [],
+                "Wohnung / Wohnort": [],
+                "Zug": [],
+                "Schiff": [],
+                "Englisch": [],
+            }
+        )
     )
     calls = []
 
@@ -94,7 +95,7 @@ def test_import_taxonomy_creates_parent_first_and_keeps_cross_category_labels():
 
 
 def test_import_taxonomy_returns_none_for_unknown_source_labels():
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Root"], "Root": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Root"], "Root": []}))
     next_id = iter(range(1, 20))
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: next(next_id))
 
@@ -103,12 +104,14 @@ def test_import_taxonomy_returns_none_for_unknown_source_labels():
 
 def test_resolve_person_uses_reviewed_person_aliases():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern"],
-            "Stern": ["Stern, Josef"],
-            "Stern, Josef": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["Personae"],
+                "Personae": ["Stern"],
+                "Stern": ["Stern, Josef"],
+                "Stern, Josef": [],
+            }
+        )
     )
     next_id = iter(range(1, 20))
     imported = import_taxonomy(
@@ -124,7 +127,7 @@ def test_resolve_person_uses_reviewed_person_aliases():
 
 
 def test_person_alias_targets_must_exist_under_personae():
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
     calls = []
 
     try:
@@ -143,12 +146,14 @@ def test_person_alias_targets_must_exist_under_personae():
 
 def test_person_alias_targets_must_be_leaves():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern"],
-            "Stern": ["Stern, Josef"],
-            "Stern, Josef": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["Personae"],
+                "Personae": ["Stern"],
+                "Stern": ["Stern, Josef"],
+                "Stern, Josef": [],
+            }
+        )
     )
     calls = []
 
@@ -168,15 +173,17 @@ def test_person_alias_targets_must_be_leaves():
 
 def test_resolve_location_matches_synonyms_embedded_labels_and_exclusions():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland", "Palästina – Israel"],
-            "Deutschland": ["Gießen", "Buchenwald"],
-            "Palästina – Israel": ["Jerusalem"],
-            "Gießen": [],
-            "Buchenwald": [],
-            "Jerusalem": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland", "Palästina – Israel"],
+                "Deutschland": ["Gießen", "Buchenwald"],
+                "Palästina – Israel": ["Jerusalem"],
+                "Gießen": [],
+                "Buchenwald": [],
+                "Jerusalem": [],
+            }
+        )
     )
     calls = []
     imported = import_taxonomy(
@@ -209,13 +216,15 @@ def test_resolve_location_matches_synonyms_embedded_labels_and_exclusions():
 
 def test_location_aliases_normalize_case_dashes_and_underscores():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland"],
-            "Deutschland": ["Frankfurt am Main", "Kehl"],
-            "Frankfurt am Main": [],
-            "Kehl": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland"],
+                "Deutschland": ["Frankfurt am Main", "Kehl"],
+                "Frankfurt am Main": [],
+                "Kehl": [],
+            }
+        )
     )
     next_id = iter(range(1, 20))
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: next(next_id))
@@ -230,12 +239,14 @@ def test_location_aliases_normalize_case_dashes_and_underscores():
 
 def test_trailing_question_mark_marks_uncertainty_not_a_different_place():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland"],
-            "Deutschland": ["Gießen"],
-            "Gießen": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland"],
+                "Deutschland": ["Gießen"],
+                "Gießen": [],
+            }
+        )
     )
     next_id = iter(range(1, 20))
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: next(next_id))
@@ -249,13 +260,15 @@ def test_trailing_question_mark_marks_uncertainty_not_a_different_place():
 
 def test_detailed_address_alias_resolves_to_address_not_city():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland"],
-            "Deutschland": ["Gießen"],
-            "Gießen": ["Marktplatz 11"],
-            "Marktplatz 11": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland"],
+                "Deutschland": ["Gießen"],
+                "Gießen": ["Marktplatz 11"],
+                "Marktplatz 11": [],
+            }
+        )
     )
     next_id = iter(range(1, 20))
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: next(next_id))
@@ -270,11 +283,13 @@ def test_detailed_address_alias_resolves_to_address_not_city():
 
 def test_missing_supplemental_parent_is_created_before_its_child():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland"],
-            "Deutschland": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland"],
+                "Deutschland": [],
+            }
+        )
     )
     calls = []
     imported = import_taxonomy(
@@ -301,13 +316,15 @@ def test_missing_supplemental_parent_is_created_before_its_child():
 
 def test_disambiguated_sennfeld_gets_a_supplemental_concept_under_germany():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland"],
-            "Deutschland": ["Gießen"],
-            "Gießen": ["Sennfeld"],
-            "Sennfeld": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland"],
+                "Deutschland": ["Gießen"],
+                "Gießen": ["Sennfeld"],
+                "Sennfeld": [],
+            }
+        )
     )
     # Give the mocked creator unique IDs so the parent relationship can be checked.
     next_id = iter(range(1, 20))
@@ -331,7 +348,9 @@ def test_disambiguated_sennfeld_gets_a_supplemental_concept_under_germany():
 
 def test_unknown_supplemental_location_requires_a_reviewed_parent_hint():
     taxonomy = Taxonomy(
-        hierarchy={ROOT_KEY: ["GO – geographischer Ort"], "GO – geographischer Ort": []}
+        hierarchy=Hierarchy(
+            {ROOT_KEY: ["GO – geographischer Ort"], "GO – geographischer Ort": []}
+        )
     )
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: 1)
 
@@ -358,13 +377,15 @@ def test_reviewed_non_locations_remain_unmapped():
 def _time_importer():
     """Import a small Zeitangaben tree and return the importer and its created concepts."""
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Zeitangaben"],
-            "Zeitangaben": ["1. Weltkrieg", "1933"],
-            "1. Weltkrieg": [],
-            "1933": ["April"],
-            "April": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["Zeitangaben"],
+                "Zeitangaben": ["1. Weltkrieg", "1933"],
+                "1. Weltkrieg": [],
+                "1933": ["April"],
+                "April": [],
+            }
+        )
     )
     created = []
 
@@ -477,7 +498,9 @@ def test_ensure_time_period_normalizes_whitespace_in_the_label():
 
 
 def test_ensure_time_period_raises_when_a_concept_cannot_be_created():
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Zeitangaben"], "Zeitangaben": []})
+    taxonomy = Taxonomy(
+        hierarchy=Hierarchy({ROOT_KEY: ["Zeitangaben"], "Zeitangaben": []})
+    )
     results = iter([1, None])
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: next(results))
 
@@ -486,7 +509,7 @@ def test_ensure_time_period_raises_when_a_concept_cannot_be_created():
 
 
 def test_ensure_time_period_returns_none_without_zeitangaben():
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
     imported = import_taxonomy(taxonomy, lambda label, **kwargs: 1)
 
     assert imported.ensure_time_period("1938", "1938", "") is None

@@ -5,8 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from taxonomy.keys import ROOT_KEY
-from taxonomy.model import TaxonomyOccurrence, _walk_all_nodes
+from taxonomy.model import Hierarchy, TaxonomyOccurrence, _walk_all_nodes
 
 
 def parse_mermaid_occurrences(path: str | Path) -> tuple[TaxonomyOccurrence, ...]:
@@ -58,24 +57,14 @@ def parse_mermaid_occurrences(path: str | Path) -> tuple[TaxonomyOccurrence, ...
     return tuple(occurrences)
 
 
-def parse_mermaid_mindmap(path: str | Path) -> dict[str, list]:
-    """Parse a Mermaid mindmap file into a label-keyed compatibility tree.
+def parse_mermaid_mindmap(path: str | Path) -> Hierarchy:
+    """Parse a Mermaid mindmap file into a label-keyed :class:`Hierarchy`.
 
     The importer uses :func:`parse_mermaid_occurrences` so repeated labels in
-    different top-level categories retain distinct paths. This older dict
-    representation remains available for taxonomy helpers and compatibility.
+    different top-level categories retain distinct paths. The label-keyed tree
+    remains available for taxonomy helpers and compatibility.
     """
-    occurrences = parse_mermaid_occurrences(path)
-    children: dict[str, list[str]] = {ROOT_KEY: []}
-    for occurrence in occurrences:
-        if occurrence.parent_index is None:
-            children[ROOT_KEY].append(occurrence.label)
-        else:
-            parent = occurrences[occurrence.parent_index]
-            children.setdefault(parent.label, []).append(occurrence.label)
-        children.setdefault(occurrence.label, [])
-
-    return children
+    return Hierarchy.from_occurrences(parse_mermaid_occurrences(path))
 
 
 def parse_mmd_taxonomy(path: str | Path) -> dict[str, str]:
@@ -86,7 +75,7 @@ def parse_mmd_taxonomy(path: str | Path) -> dict[str, str]:
     """
     tree = parse_mermaid_mindmap(path)
     mapping: dict[str, str] = {}
-    for root_label in tree[ROOT_KEY]:
+    for root_label in tree.roots():
         mapping[root_label] = root_label
         _walk_all_nodes(tree, root_label, root_label, mapping)
     return mapping

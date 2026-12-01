@@ -8,6 +8,7 @@ from typing import Any, Sequence
 from models import MetadatiRecord
 from taxonomy_import import TaxonomyImport
 from validate.biographies import check_biographies
+from validate.family import augment_family_dry_run, check_family_relations
 from validate.fields import check_fields
 from validate.files import check_files, check_headers, check_rebuild_scope
 from validate.persons import (
@@ -53,10 +54,15 @@ def dry_run_taxonomy(
     """
     if person is None:
         return None
-    augmentation = augment_dry_run(report, loaded.taxonomy, chrono.overview)
+    family = augment_family_dry_run(report, loaded.taxonomy)
+    check_family_relations(report, family, records)
+    base = family.taxonomy if family else loaded.taxonomy
+    augmentation = augment_dry_run(report, base, chrono.overview)
     if augmentation is None:
         return None
-    importer = dry_run_import(report, augmentation.taxonomy, augmentation.aliases)
+    importer = dry_run_import(
+        report, augmentation.taxonomy, augmentation.aliases, family
+    )
     sources = PlacementSources(chrono.overview, records)
     check_person_placement(
         report, sources, loaded.taxonomy, person, augmentation.aliases

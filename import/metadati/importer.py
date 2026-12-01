@@ -28,7 +28,7 @@ from metadati.people import get_or_create_person
 from metadati.places import _maybe_update_person_place, get_or_create_location
 from metadati.relationships import create_relationship
 from metadati.sheets import read_person_record
-from models import MetadatiRecord
+from models import MetadatiRecord, PersonRecord
 
 
 def import_record(record: MetadatiRecord, source_workbook=None):
@@ -46,7 +46,9 @@ def import_record(record: MetadatiRecord, source_workbook=None):
     resolved, and then no other step runs. Conflicting birth places or lifespans
     raise ``ValueError``, and an interview write error raises ``RuntimeError``.
     """
-    person_id = get_or_create_person(record.person, identifier=record.identifier)
+    person_id = get_or_create_person(
+        PersonRecord.from_mapping(record.person), identifier=record.identifier
+    )
     if not person_id:
         print("Skipped: invalid person")
         return None

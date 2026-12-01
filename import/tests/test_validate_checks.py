@@ -1,6 +1,6 @@
 """Tests for the dry-run value checks and the metadati pairing of the validation."""
 
-from taxonomy import ROOT_KEY, Taxonomy
+from taxonomy import ROOT_KEY, Hierarchy, Taxonomy
 from taxonomy_import import import_taxonomy
 from validate import paths
 from validate.persons import check_person_associations
@@ -10,11 +10,13 @@ from validate.values import check_values
 
 def _importer():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Zeitangaben"],
-            "Zeitangaben": ["1. Weltkrieg"],
-            "1. Weltkrieg": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["Zeitangaben"],
+                "Zeitangaben": ["1. Weltkrieg"],
+                "1. Weltkrieg": [],
+            }
+        )
     )
     ids = iter(range(1, 50))
     return import_taxonomy(taxonomy, lambda label, **kwargs: next(ids))

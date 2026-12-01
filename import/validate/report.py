@@ -23,6 +23,7 @@ TAXONOMY = "Taxonomy"
 SYNONYMS = "Synonym files"
 PLACES = "Places"
 PERSONS = "Persons"
+FAMILY = "Family roles"
 SHEETS = "Chronotopi sheets"
 VALUES = "Chronotopi values"
 BIOGRAPHIES = "Biographies"
@@ -33,6 +34,7 @@ SECTIONS = (
     SYNONYMS,
     PLACES,
     PERSONS,
+    FAMILY,
     SHEETS,
     VALUES,
     BIOGRAPHIES,

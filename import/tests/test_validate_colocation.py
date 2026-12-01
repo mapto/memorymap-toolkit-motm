@@ -1,6 +1,6 @@
 """Tests for the place classifier and the place check, using a small GO taxonomy."""
 
-from taxonomy import ROOT_KEY, Taxonomy
+from taxonomy import ROOT_KEY, Hierarchy, Taxonomy
 from taxonomy_import import import_taxonomy
 from validate import places
 from validate.colocation import (
@@ -20,13 +20,15 @@ CELL = "chronotopoi_test.xlsx [Test] row"
 
 def _importer():
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["GO – geographischer Ort"],
-            "GO – geographischer Ort": ["Deutschland", "Italien"],
-            "Deutschland": ["Gießen"],
-            "Gießen": [],
-            "Italien": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["GO – geographischer Ort"],
+                "GO – geographischer Ort": ["Deutschland", "Italien"],
+                "Deutschland": ["Gießen"],
+                "Gießen": [],
+                "Italien": [],
+            }
+        )
     )
     next_id = iter(range(1, 50))
     return import_taxonomy(taxonomy, lambda label, **kwargs: next(next_id))

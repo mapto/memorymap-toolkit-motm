@@ -19,7 +19,7 @@ from person_taxonomy import (
     person_taxonomy_alias,
     person_taxonomy_key,
 )
-from taxonomy import ROOT_KEY, Taxonomy
+from taxonomy import ROOT_KEY, Hierarchy, Taxonomy
 from taxonomy_import import import_taxonomy
 
 
@@ -98,11 +98,13 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
         encoding="utf-8",
     )
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Burgheim, Hedwig"],
-            "Burgheim, Hedwig": [],
-        }
+        hierarchy=Hierarchy(
+            {
+                ROOT_KEY: ["Personae"],
+                "Personae": ["Burgheim, Hedwig"],
+                "Burgheim, Hedwig": [],
+            }
+        )
     )
     overview = {
         str(tmp_path / "chronotopoi_stern.xlsx"): [
@@ -142,7 +144,7 @@ def test_metadata_and_sheet_names_create_a_surname_branch_and_aliases(tmp_path):
 
 
 def test_unpaired_chronotopi_workbooks_fail_before_taxonomy_import(tmp_path):
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
 
     with pytest.raises(PersonTaxonomyError, match="No metadata workbook is configured"):
         augment_personae_taxonomy(
@@ -169,11 +171,9 @@ def test_existing_personae_leaf_is_nested_under_its_metadata_surname(tmp_path):
         json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
     )
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern, Josef"],
-            "Stern, Josef": [],
-        }
+        hierarchy=Hierarchy(
+            {ROOT_KEY: ["Personae"], "Personae": ["Stern, Josef"], "Stern, Josef": []}
+        )
     )
 
     augmentation = augment_personae_taxonomy(
@@ -205,7 +205,7 @@ def test_partial_overview_ignores_unreferenced_alias_targets(tmp_path):
         ),
         encoding="utf-8",
     )
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
 
     augmentation = augment_personae_taxonomy(
         taxonomy,
@@ -245,7 +245,7 @@ def test_people_are_grouped_by_source_file_not_name_spelling(tmp_path):
         ),
         encoding="utf-8",
     )
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
     overview = {
         "chronotopoi_alsberg.xlsx": ["Paul Avraham Alsberg", "Betti Keschner"],
         "chronotopoi_stern.xlsx": ["Josef Stern", "Johanna Stern"],
@@ -292,7 +292,7 @@ def test_unnamed_metadata_relatives_do_not_create_placeholder_leaves(tmp_path):
     synonyms_path.write_text(
         json.dumps({"aliases": {"Josef Stern": "Stern, Josef"}}), encoding="utf-8"
     )
-    taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["Personae"], "Personae": []})
+    taxonomy = Taxonomy(hierarchy=Hierarchy({ROOT_KEY: ["Personae"], "Personae": []}))
 
     augmentation = augment_personae_taxonomy(
         taxonomy,
@@ -423,12 +423,14 @@ def test_hierarchy_from_occurrences_builds_label_keyed_tree():
         ),
     ]
 
-    assert _hierarchy_from_occurrences(occurrences) == {
-        ROOT_KEY: ["Personae"],
-        "Personae": ["Stern"],
-        "Stern": ["Stern, Josef"],
-        "Stern, Josef": [],
-    }
+    assert _hierarchy_from_occurrences(occurrences) == Hierarchy(
+        {
+            ROOT_KEY: ["Personae"],
+            "Personae": ["Stern"],
+            "Stern": ["Stern, Josef"],
+            "Stern, Josef": [],
+        }
+    )
 
 
 def test_collective_family_nodes_stay_in_tree_but_are_not_aliases(tmp_path):
@@ -436,11 +438,9 @@ def test_collective_family_nodes_stay_in_tree_but_are_not_aliases(tmp_path):
     synonyms_path = tmp_path / "person_synonyms.json"
     synonyms_path.write_text("{}", encoding="utf-8")
     taxonomy = Taxonomy(
-        hierarchy={
-            ROOT_KEY: ["Personae"],
-            "Personae": ["Stern familie"],
-            "Stern familie": [],
-        }
+        hierarchy=Hierarchy(
+            {ROOT_KEY: ["Personae"], "Personae": ["Stern familie"], "Stern familie": []}
+        )
     )
 
     augmentation = augment_personae_taxonomy(

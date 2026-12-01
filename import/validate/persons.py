@@ -18,14 +18,13 @@ from person_taxonomy import (
     _is_collective_label,
     _is_personae_occurrence,
     _metadata_name_variants,
-    _occurrences_for,
     augment_personae_taxonomy,
     is_placeholder_name,
     metadata_workbook_name,
     person_taxonomy_alias,
     person_taxonomy_key,
 )
-from taxonomy import Taxonomy
+from taxonomy import Taxonomy, occurrences_for
 from utils import clean_str
 from validate import paths
 from validate.report import ERROR, PERSONS, WARNING, Report
@@ -238,7 +237,7 @@ def check_person_placement(
                 value=pair.source,
                 where=key_location(name, "aliases", pair.source),
             )
-    occurrences = _occurrences_for(taxonomy)
+    occurrences = occurrences_for(taxonomy)
     parent_indexes = {
         occurrence.parent_index
         for occurrence in occurrences

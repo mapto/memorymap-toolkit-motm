@@ -33,20 +33,25 @@ from taxonomy.mermaid import (
 )
 from taxonomy.model import (
     ROOT_ICONS,
+    Hierarchy,
     TaxonomyError,
     TaxonomyNode,
     TaxonomyOccurrence,
     _walk_all_nodes,
     _walk_leaves,
 )
+from taxonomy.occurrences import occurrences_for, parent_first_occurrences
 from taxonomy.tree import Taxonomy
 
 __all__ = [
+    "occurrences_for",
+    "parent_first_occurrences",
     "ROOT_KEY",
     "_ABBREV_RE",
     "_extract_key",
     "_label_key",
     "ROOT_ICONS",
+    "Hierarchy",
     "TaxonomyError",
     "TaxonomyNode",
     "TaxonomyOccurrence",

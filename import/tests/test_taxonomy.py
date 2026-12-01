@@ -1,11 +1,12 @@
 """Unit tests for the taxonomy package using MAXQDA_Code_System.mmd."""
 
+from dataclasses import FrozenInstanceError
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from taxonomy import ROOT_KEY, Taxonomy, TaxonomyError, load_taxonomy
+from taxonomy import ROOT_KEY, Hierarchy, Taxonomy, TaxonomyError, load_taxonomy
 from timespan import Timespan
 
 
@@ -204,18 +205,55 @@ class TestDefaultTaxonomy:
 
 class TestImportedGeography:
     def test_koblenz_is_a_germany_location(self, maxqda_taxonomy):
-        assert "Koblenz" in maxqda_taxonomy.hierarchy["Deutschland"]
+        assert "Koblenz" in maxqda_taxonomy.hierarchy.children_of("Deutschland")
+
+
+class TestHierarchy:
+    def test_children_of_returns_empty_tuple_for_unknown_label(self):
+        hierarchy = Hierarchy({ROOT_KEY: ["A"], "A": []})
+
+        assert hierarchy.children_of("missing") == ()
+        assert hierarchy.children_of("A") == ()
+        assert hierarchy.roots() == ("A",)
+        assert "A" in hierarchy
+        assert "missing" not in hierarchy
+
+    def test_hierarchy_is_immutable(self):
+        source = {ROOT_KEY: ["A"], "A": ["B"]}
+        hierarchy = Hierarchy(source)
+
+        source["A"].append("C")
+
+        assert hierarchy.children_of("A") == ("B",)
+        with pytest.raises(FrozenInstanceError):
+            hierarchy.children = {}  # ty: ignore[invalid-assignment]
+        with pytest.raises(TypeError):
+            hierarchy.children["A"] = ("C",)  # ty: ignore[invalid-assignment]
+
+    def test_without_drops_nodes_and_child_references(self):
+        hierarchy = Hierarchy({ROOT_KEY: ["A", "B"], "A": ["C"], "B": [], "C": []})
+
+        pruned = hierarchy.without({"A", "C"})
+
+        assert pruned == Hierarchy({ROOT_KEY: ["B"], "B": []})
+        assert hierarchy.children_of("A") == ("C",)
+
+    def test_taxonomy_exposes_a_hierarchy(self, default_taxonomy):
+        assert isinstance(default_taxonomy.hierarchy, Hierarchy)
+        assert default_taxonomy.hierarchy.roots()
 
 
 class TestConceptNodes:
     def test_repeated_label_within_top_level_category_is_rejected(self):
         taxonomy = Taxonomy(
-            hierarchy={
-                ROOT_KEY: ["Root"],
-                "Root": ["Branch", "Shared"],
-                "Branch": ["Shared"],
-                "Shared": [],
-            }
+            hierarchy=Hierarchy(
+                {
+                    ROOT_KEY: ["Root"],
+                    "Root": ["Branch", "Shared"],
+                    "Branch": ["Shared"],
+                    "Shared": [],
+                }
+            )
         )
 
         with pytest.raises(TaxonomyError, match="Shared"):
@@ -223,12 +261,14 @@ class TestConceptNodes:
 
     def test_same_label_in_different_top_level_categories_keeps_two_nodes(self):
         taxonomy = Taxonomy(
-            hierarchy={
-                ROOT_KEY: ["Places", "Periods"],
-                "Places": ["Shared"],
-                "Periods": ["Shared"],
-                "Shared": [],
-            }
+            hierarchy=Hierarchy(
+                {
+                    ROOT_KEY: ["Places", "Periods"],
+                    "Places": ["Shared"],
+                    "Periods": ["Shared"],
+                    "Shared": [],
+                }
+            )
         )
 
         nodes = [node for node in taxonomy.concept_nodes() if node.label == "Shared"]
@@ -238,7 +278,9 @@ class TestConceptNodes:
         assert {node.top_level for node in nodes} == {"Places", "Periods"}
 
     def test_import_aliases_normalize_dashes_and_underscores(self):
-        taxonomy = Taxonomy(hierarchy={ROOT_KEY: ["alte-heimat"], "alte-heimat": []})
+        taxonomy = Taxonomy(
+            hierarchy=Hierarchy({ROOT_KEY: ["alte-heimat"], "alte-heimat": []})
+        )
 
         aliases = taxonomy.import_aliases()
 

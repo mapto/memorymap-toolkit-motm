@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
+from family_taxonomy import FamilyAugmentation
 from locations import taxonomy_label_key
 from person_taxonomy import PersonTaxonomyError
 from taxonomy import (
@@ -115,7 +116,10 @@ def check_taxonomy_copies(report: Report) -> None:
 
 
 def dry_run_import(
-    report: Report, taxonomy: Taxonomy, person_aliases: Mapping[str, str]
+    report: Report,
+    taxonomy: Taxonomy,
+    person_aliases: Mapping[str, str],
+    family: FamilyAugmentation | None = None,
 ) -> TaxonomyImport | None:
     """Run the real import with fake IDs, so resolvers can be queried without writes.
 
@@ -132,7 +136,7 @@ def dry_run_import(
 
     try:
         importer = import_taxonomy(
-            taxonomy, create_concept, person_aliases=dict(person_aliases)
+            taxonomy, create_concept, person_aliases=dict(person_aliases), family=family
         )
     except (TaxonomyError, PersonTaxonomyError) as exc:
         report.add(

@@ -18,6 +18,7 @@ from __future__ import annotations
 from api_client import api_get, api_patch, api_post
 from metadati.people import get_or_create_person
 from metadati.values import clean_label
+from models import PersonRecord
 from person_taxonomy import is_placeholder_name, metadata_relative_name
 from utils import is_empty
 
@@ -219,8 +220,10 @@ def create_relationship(
     replaced by the reviewed Personae person for ``source_workbook`` and the row's
     relation label, when such a link exists, and that person's placeholder
     duplicates are then merged into it. The notes column becomes the description.
-    An existing Relationship between the same two people with the same type is
-    reused. Returns the Relationship ID, or None when the row has no relation or
+    The row's birth and death dates, with their ``*_date_interval`` pairs, go to
+    ``get_or_create_person``, so a partial date matches a more specific stored
+    one. An existing Relationship between the same two people with the same type
+    is reused. Returns the Relationship ID, or None when the row has no relation or
     the relative or type cannot be resolved. Side effects: API GET and POST calls,
     plus the merge described above.
     """
@@ -231,12 +234,14 @@ def create_relationship(
         data, fallback_family_name, source_workbook
     )
     related_id = get_or_create_person(
-        {
-            "given_name": given_name,
-            "family_name": family_name,
-            "birth_date": data.get("birth_date"),
-            "death_date": data.get("death_date"),
-        }
+        PersonRecord(
+            given_name=given_name,
+            family_name=family_name,
+            birth_date=data.get("birth_date"),
+            birth_date_interval=data.get("birth_date_interval"),
+            death_date=data.get("death_date"),
+            death_date_interval=data.get("death_date_interval"),
+        )
     )
     if not related_id:
         return None
