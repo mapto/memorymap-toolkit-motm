@@ -100,6 +100,40 @@
     </table>
     {% endif %}
 
+    <h3>{% trans "Citations" %}</h3>
+    {% if citations %}
+    <table class="table table-sm table-striped">
+        <thead><tr><th>{% trans "Concept" %}</th><th>{% trans "Person Mentioned" %}</th><th>{% trans "Quote" %}</th><th>{% trans "Source" %}</th></tr></thead>
+        <tbody>
+        {% for citation in citations %}
+        <tr>
+            <td>
+                {% for concept in citation.concepts.all %}
+                    <a href="{% url 'concept_detail' concept.pk %}">{{ concept.label }}</a>{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+            </td>
+            <td>
+                {% if citation.people_mentioned %}
+                    <a href="{% url 'person_detail' citation.people_mentioned.pk %}">{{ citation.people_mentioned }}</a>
+                {% else %}–{% endif %}
+            </td>
+            <td><a href="{% url 'extraction_detail' citation.pk %}">{{ citation.quote|truncatewords:15|default:"–" }}</a></td>
+            <td>
+                {% if citation.interview %}
+                    {% with source_url=citation.interview.urls.all.0 %}
+                        {% if source_url %}<a href="{{ source_url.url }}" target="_blank" rel="noopener">{{ source_url.url }}</a>
+                        {% else %}<a href="{% url 'interview_detail' citation.interview.pk %}">{{ citation.interview }}</a>{% endif %}
+                    {% endwith %}
+                {% else %}–{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">{% trans "No citations found." %}</p>
+    {% endif %}
+
     </div>
     <div class="col-md-6 px-0" style="position: sticky; top: 56px; height: calc(100vh - 56px);">
         <div id="location-map" style="width:100%; height:100%;"></div>

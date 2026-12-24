@@ -166,6 +166,14 @@ msgstr "Orte"
 msgid "Events"
 msgstr "Ereignisse"
 
+#: templates/mmt_motm/location_detail.html:103
+msgid "Citations"
+msgstr "Zitate"
+
+#: templates/mmt_motm/location_detail.html:134
+msgid "No citations found."
+msgstr "Keine Zitate gefunden."
+
 #: templates/mmt_map/base.html:133 templates/mmt_map/base.html:146
 msgid "List"
 msgstr "Liste"

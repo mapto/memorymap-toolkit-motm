@@ -1,11 +1,47 @@
+from collections import defaultdict
+
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import translation
 from django.views.generic import DetailView, ListView
 
-from ..models import Concept, Event, LocationPoint
+from ..models import Concept, Event, Extraction, LocationPoint
 from ..person_identity import deduplicate_people
-from .taxonomy import _build_concept_taxonomy_tree
+from .taxonomy import _build_concept_taxonomy_tree, _location_taxonomy_key
+
+
+def _citation_concept_ids(location):
+    """Return ids of concepts whose citations belong to ``location``.
+
+    That is the location's concept subtree (its sublocations) plus any concept
+    labelled like the location or like a concept in that subtree, because the
+    same place is also tagged as a thematic concept.
+    """
+    children = defaultdict(set)
+    keys_by_id = defaultdict(set)
+    for pk, parent_id, label in Concept.objects.values_list(
+        "pk", "parent_id", "translations__label"
+    ):
+        if parent_id is not None:
+            children[parent_id].add(pk)
+        key = _location_taxonomy_key(label)
+        if key:
+            keys_by_id[pk].add(key)
+
+    subtree = set()
+    frontier = [location.concept_id] if location.concept_id else []
+    while frontier:
+        node = frontier.pop()
+        if node not in subtree:
+            subtree.add(node)
+            frontier.extend(children[node])
+
+    keys = {_location_taxonomy_key(location.current_name)}
+    for pk in subtree:
+        keys |= keys_by_id[pk]
+    keys.discard("")
+    matched = {pk for pk, pk_keys in keys_by_id.items() if pk_keys & keys}
+    return subtree | matched
 
 
 class LocationListView(ListView):
@@ -112,6 +148,16 @@ class LocationDetailView(DetailView):
             .first()
         )
         context["dominant_icon"] = dominant["icon"] if dominant else ""
+
+        # Citations (belege rows) tagged with this location's concept subtree
+        # or with a concept labelled like the location or its sublocations.
+        context["citations"] = (
+            Extraction.objects.filter(concepts__in=_citation_concept_ids(loc))
+            .select_related("people_mentioned", "interview", "interview__interviewee")
+            .prefetch_related("concepts", "interview__urls")
+            .distinct()
+            .order_by("identifier")
+        )
 
         # Breadcrumb: region hierarchy + concept hierarchy merged
         breadcrumb_items = []

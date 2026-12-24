@@ -182,6 +182,22 @@ def _location_point_for_concept(concept):
     if location:
         return location
 
+    # The same place can also exist as a thematic concept with the same label
+    label_key = _location_taxonomy_key(concept.label)
+    if label_key:
+        location = next(
+            (
+                point
+                for point in LocationPoint.objects.only("pk", "current_name").order_by(
+                    "pk"
+                )
+                if _location_taxonomy_key(point.current_name) == label_key
+            ),
+            None,
+        )
+        if location:
+            return location
+
     root = concept
     while root.parent_id is not None:
         root = root.parent
