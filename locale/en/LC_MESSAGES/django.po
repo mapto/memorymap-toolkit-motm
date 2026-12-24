@@ -132,6 +132,30 @@ msgstr ""
 msgid "Taxonomy"
 msgstr ""
 
+msgid "Correlations"
+msgstr ""
+
+msgid "Concept correlations"
+msgstr ""
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr ""
+
+msgid "Minimum shared citations"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "concepts"
+msgstr ""
+
+msgid "links"
+msgstr ""
+
+msgid "No correlations found."
+msgstr ""
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
@@ -465,10 +489,6 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr ""
-
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
 msgid "Source %(archive_id)s"
@@ -715,10 +735,6 @@ msgstr ""
 
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
-msgstr ""
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
 msgstr ""
 
 #: templates/mmt_motm/text_only.html:89

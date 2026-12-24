@@ -132,6 +132,30 @@ msgstr "Nuvola di parole"
 msgid "Taxonomy"
 msgstr "Tassonomia"
 
+msgid "Correlations"
+msgstr "Correlazioni"
+
+msgid "Concept correlations"
+msgstr "Correlazioni tra concetti"
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr "Due concetti sono collegati quando sono assegnati alla stessa citazione. Lo spessore di un collegamento indica il numero di citazioni condivise."
+
+msgid "Minimum shared citations"
+msgstr "Numero minimo di citazioni condivise"
+
+msgid "Apply"
+msgstr "Applica"
+
+msgid "concepts"
+msgstr "concetti"
+
+msgid "links"
+msgstr "collegamenti"
+
+msgid "No correlations found."
+msgstr "Nessuna correlazione trovata."
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
@@ -465,10 +489,6 @@ msgstr "Concetto"
 msgid "Language"
 msgstr "Lingua"
 
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr "Nessuna estrazione trovata."
-
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
 msgid "Source %(archive_id)s"
@@ -716,10 +736,6 @@ msgstr "Gerarchia"
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
 msgstr "Registrato"
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
-msgstr "Estrazioni"
 
 #: templates/mmt_motm/text_only.html:89
 msgid "Map-based pages"

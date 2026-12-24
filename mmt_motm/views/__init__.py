@@ -18,7 +18,12 @@ from .api_views import (
     URLViewSet,
 )
 from .bulk_actions import BulkMixin
-from .concept_views import ConceptDetailView, ConceptListView, ConceptTaxonomyView
+from .concept_views import (
+    ConceptCorrelationView,
+    ConceptDetailView,
+    ConceptListView,
+    ConceptTaxonomyView,
+)
 from .event_views import EventDetailView, EventListView, LifeJourneyHeatmapView
 from .extraction_views import ExtractionDetailView, ExtractionListView
 from .interview_views import (
@@ -54,6 +59,7 @@ from .taxonomy import (
 
 __all__ = [
     "BulkMixin",
+    "ConceptCorrelationView",
     "ConceptDetailView",
     "ConceptListView",
     "ConceptTaxonomyView",

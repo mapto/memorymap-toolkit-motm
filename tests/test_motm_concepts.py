@@ -7,6 +7,7 @@ from mmt_motm.models import (
     Extraction,
 )
 from mmt_motm.views import ConceptTaxonomyView
+from mmt_motm.views.concept_views import concept_correlations
 
 
 class ConceptTaxonomyViewTests(TestCase):
@@ -62,3 +63,61 @@ class ConceptListViewTests(TestCase):
 
         assert response.status_code == 200
         assert [concept.pk for concept in response.context["concepts"]] == [repeated.pk]
+
+
+class ConceptCorrelationTests(TestCase):
+    def setUp(self):
+        self.root = self.make_concept("Correlation root")
+        self.alpha = self.make_concept("Alpha", parent=self.root)
+        self.beta = self.make_concept("Beta", parent=self.root)
+        self.gamma = self.make_concept("Gamma")
+
+        # Alpha and Beta share three extractions; Gamma shares one with Alpha
+        for concepts in (
+            [self.alpha, self.beta],
+            [self.alpha, self.beta],
+            [self.alpha, self.beta, self.gamma],
+            [self.alpha, self.gamma],
+        ):
+            extraction = Extraction.objects.create()
+            extraction.concepts.set(concepts)
+
+    def make_concept(self, label, parent=None):
+        concept = Concept.objects.create(parent=parent)
+        concept.set_current_language("en")
+        concept.label = label
+        concept.save()
+        return concept
+
+    def test_links_count_shared_extractions(self):
+        nodes, links = concept_correlations(min_weight=1)
+
+        weights = {
+            frozenset((link["source"], link["target"])): link["weight"]
+            for link in links
+        }
+        assert weights[frozenset((self.alpha.pk, self.beta.pk))] == 3
+        assert weights[frozenset((self.alpha.pk, self.gamma.pk))] == 2
+        assert weights[frozenset((self.beta.pk, self.gamma.pk))] == 1
+
+    def test_min_weight_drops_weak_links_and_orphan_nodes(self):
+        nodes, links = concept_correlations(min_weight=3)
+
+        assert [(link["source"], link["target"]) for link in links] == [
+            (min(self.alpha.pk, self.beta.pk), max(self.alpha.pk, self.beta.pk))
+        ]
+        assert {node["label"] for node in nodes} == {"Alpha", "Beta"}
+
+    def test_nodes_are_grouped_by_top_level_concept(self):
+        nodes, _ = concept_correlations(min_weight=1)
+        groups = {node["label"]: node["group"] for node in nodes}
+
+        assert groups["Alpha"] == self.root.pk
+        assert groups["Beta"] == self.root.pk
+        assert groups["Gamma"] == self.gamma.pk
+
+    def test_invalid_min_parameter_falls_back_to_default(self):
+        response = self.client.get(reverse("concept_correlations"), {"min": "abc"})
+
+        assert response.status_code == 200
+        assert response.context["min_weight"] == 2

@@ -1,16 +1,99 @@
+from collections import Counter, defaultdict
+from itertools import combinations
+
 from django.db.models import Count
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import translation
-from django.views.generic import DetailView, ListView
+from django.views.generic import DetailView, ListView, TemplateView
 
-from ..models import Concept, Person
+from ..models import Concept, Extraction, Person
 from ..person_identity import deduplicate_people
 from .taxonomy import (
     _build_concept_taxonomy_tree,
     _location_point_for_concept,
     _person_for_concept,
 )
+
+
+def _top_level_id(cid, parent_map):
+    """Return the id of the root concept above ``cid``."""
+    visited = set()
+    while parent_map.get(cid) is not None and cid not in visited:
+        visited.add(cid)
+        cid = parent_map[cid]
+    return cid
+
+
+def concept_correlations(min_weight):
+    """Build the co-occurrence graph of concepts tagged on the same extraction.
+
+    Returns ``(nodes, links)``. Each link weight is the number of extractions
+    that carry both concepts; links below ``min_weight`` are dropped, and only
+    concepts that keep at least one link become nodes.
+    """
+    parent_map = dict(Concept.objects.values_list("id", "parent_id"))
+
+    extraction_concepts = defaultdict(set)
+    for extraction_id, concept_id in Extraction.objects.filter(
+        concepts__isnull=False
+    ).values_list("id", "concepts__id"):
+        extraction_concepts[extraction_id].add(concept_id)
+
+    pair_counts = Counter()
+    mention_counts = Counter()
+    for concept_ids in extraction_concepts.values():
+        mention_counts.update(concept_ids)
+        pair_counts.update(combinations(sorted(concept_ids), 2))
+
+    links = [
+        {"source": a, "target": b, "weight": weight}
+        for (a, b), weight in pair_counts.items()
+        if weight >= min_weight
+    ]
+    node_ids = {link["source"] for link in links} | {link["target"] for link in links}
+    labels = {
+        concept.pk: concept.label
+        for concept in Concept.objects.filter(pk__in=node_ids)
+    }
+    nodes = [
+        {
+            "id": cid,
+            "label": labels[cid],
+            "url": reverse("concept_detail", args=[cid]),
+            "group": _top_level_id(cid, parent_map),
+            "mentions": mention_counts[cid],
+        }
+        for cid in sorted(node_ids)
+    ]
+    return nodes, links
+
+
+class ConceptCorrelationView(TemplateView):
+    """Force-directed graph of concepts that are tagged on the same extractions."""
+
+    template_name = "mmt_motm/concept_correlations.html"
+    default_min_weight = 2
+
+    def get_min_weight(self):
+        try:
+            return max(1, int(self.request.GET.get("min", self.default_min_weight)))
+        except (TypeError, ValueError):
+            return self.default_min_weight
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        min_weight = self.get_min_weight()
+        nodes, links = concept_correlations(min_weight)
+        context.update(
+            {
+                "min_weight": min_weight,
+                "graph": {"nodes": nodes, "links": links},
+                "node_count": len(nodes),
+                "link_count": len(links),
+            }
+        )
+        return context
 
 
 class ConceptListView(ListView):

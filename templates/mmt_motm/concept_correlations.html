@@ -1,0 +1,99 @@
+{% extends "mmt_map/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h1>{% trans "Concept correlations" %}</h1>
+    <p class="text-muted">
+        {% trans "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations." %}
+    </p>
+    <form method="get" class="form-inline mb-3">
+        <label for="min-weight" class="mr-2">{% trans "Minimum shared citations" %}</label>
+        <input type="number" min="1" id="min-weight" name="min" value="{{ min_weight }}" class="form-control mr-2" style="width:6rem;">
+        <button type="submit" class="btn btn-outline-secondary">{% trans "Apply" %}</button>
+        <span class="ml-3 text-muted">{{ node_count }} {% trans "concepts" %}, {{ link_count }} {% trans "links" %}</span>
+    </form>
+    {% if graph.links %}
+    <svg id="correlation-graph" width="100%" height="700" style="border:1px solid #ddd;background:#fff;"></svg>
+    {% else %}
+    <p>{% trans "No correlations found." %}</p>
+    {% endif %}
+</div>
+{{ graph|json_script:"correlation-data" }}
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var graph = JSON.parse(document.getElementById("correlation-data").textContent);
+    if (!graph.links.length) {
+        return;
+    }
+    var svg = d3.select("#correlation-graph");
+    var width = svg.node().getBoundingClientRect().width;
+    var height = +svg.attr("height");
+    var color = d3.scaleOrdinal(d3.schemeTableau10);
+    var maxWeight = d3.max(graph.links, function (d) { return d.weight; });
+
+    var link = svg.append("g")
+        .attr("stroke", "#999")
+        .attr("stroke-opacity", 0.6)
+        .selectAll("line")
+        .data(graph.links)
+        .join("line")
+        .attr("stroke-width", function (d) { return 1 + 6 * d.weight / maxWeight; });
+    link.append("title").text(function (d) { return d.weight; });
+
+    var node = svg.append("g")
+        .selectAll("g")
+        .data(graph.nodes)
+        .join("g")
+        .style("cursor", "pointer")
+        .on("click", function (event, d) { window.location.href = d.url; });
+    node.append("circle")
+        .attr("r", function (d) { return 5 + Math.sqrt(d.mentions) * 2; })
+        .attr("fill", function (d) { return color(d.group); })
+        .attr("stroke", "#fff")
+        .attr("stroke-width", 1.5);
+    node.append("title").text(function (d) { return d.label + " (" + d.mentions + ")"; });
+    node.append("text")
+        .text(function (d) { return d.label; })
+        .attr("font-size", 11)
+        .attr("dx", 8)
+        .attr("dy", 4);
+
+    var simulation = d3.forceSimulation(graph.nodes)
+        .force("link", d3.forceLink(graph.links).id(function (d) { return d.id; })
+            .distance(60))
+        .force("charge", d3.forceManyBody().strength(-120))
+        .force("center", d3.forceCenter(width / 2, height / 2))
+        // Weak pull toward the centre keeps disconnected components on screen
+        .force("x", d3.forceX(width / 2).strength(0.05))
+        .force("y", d3.forceY(height / 2).strength(0.05))
+        .force("collide", d3.forceCollide(15));
+
+    simulation.on("tick", function () {
+        graph.nodes.forEach(function (d) {
+            var margin = 5 + Math.sqrt(d.mentions) * 2;
+            d.x = Math.max(margin, Math.min(width - margin, d.x));
+            d.y = Math.max(margin, Math.min(height - margin, d.y));
+        });
+        link
+            .attr("x1", function (d) { return d.source.x; })
+            .attr("y1", function (d) { return d.source.y; })
+            .attr("x2", function (d) { return d.target.x; })
+            .attr("y2", function (d) { return d.target.y; });
+        node.attr("transform", function (d) { return "translate(" + d.x + "," + d.y + ")"; });
+    });
+
+    node.call(d3.drag()
+        .on("start", function (event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x; d.fy = d.y;
+        })
+        .on("drag", function (event, d) { d.fx = event.x; d.fy = event.y; })
+        .on("end", function (event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null; d.fy = null;
+        }));
+});
+</script>
+{% endblock %}

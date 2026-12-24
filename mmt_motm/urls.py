@@ -55,6 +55,11 @@ urlpatterns = [
         name="concept_taxonomy",
     ),
     path(
+        "concepts/correlations/",
+        views.ConceptCorrelationView.as_view(),
+        name="concept_correlations",
+    ),
+    path(
         "concepts/<int:pk>/", views.ConceptDetailView.as_view(), name="concept_detail"
     ),
     path("concepts/search/", views.concept_search, name="concept_search"),

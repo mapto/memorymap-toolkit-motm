@@ -132,6 +132,30 @@ msgstr "Wortwolke"
 msgid "Taxonomy"
 msgstr "Taxonomie"
 
+msgid "Correlations"
+msgstr "Korrelationen"
+
+msgid "Concept correlations"
+msgstr "Konzept-Korrelationen"
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr "Zwei Konzepte sind verbunden, wenn sie im selben Zitat vergeben sind. Die Dicke einer Verbindung entspricht der Anzahl gemeinsamer Zitate."
+
+msgid "Minimum shared citations"
+msgstr "Mindestanzahl gemeinsamer Zitate"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "concepts"
+msgstr "Konzepte"
+
+msgid "links"
+msgstr "Verbindungen"
+
+msgid "No correlations found."
+msgstr "Keine Korrelationen gefunden."
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
@@ -465,10 +489,6 @@ msgstr "Konzept"
 msgid "Language"
 msgstr "Sprache"
 
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr "Keine Extraktionen gefunden."
-
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
 msgid "Source %(archive_id)s"
@@ -716,10 +736,6 @@ msgstr "Hierarchie"
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
 msgstr "Aufgezeichnet"
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
-msgstr "Extraktionen"
 
 #: templates/mmt_motm/text_only.html:89
 msgid "Map-based pages"
