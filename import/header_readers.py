@@ -277,7 +277,9 @@ def load_templates(template_dir: Path) -> tuple[dict, dict[str, SheetKeys]]:
     return templates, template_keys
 
 
-def get_files_to_verify(data_dir: Path, file_to_check=None) -> list[Path]:
+def get_files_to_verify(
+    data_dir: Path, file_to_check: str | list[str] | None = None
+) -> list[Path]:
     """Get list of Excel files to verify.
 
     ``main`` passes the command-line arguments here. A single string is tried as

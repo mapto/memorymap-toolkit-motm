@@ -12,18 +12,19 @@ a Person found only by that route is not checked here.
 
 from __future__ import annotations
 
-from typing import Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from api_client import api_get
 from person_biography.identity import _people_by_identity
-from person_biography.model import PersonBiographyConflictError
+from person_biography.model import PersonBiography, PersonBiographyConflictError
 from person_biography.places import _location_name, place_names_equivalent
 from person_biography.plan import _plan_values
 from person_biography.spans import _span_intersection, _span_label, _stored_date_span
 from person_taxonomy import load_person_taxonomy_synonyms
 
 
-def _as_object_list(value):
+def _as_object_list(value: object) -> list[Any]:
     """Return an API response as a list of records.
 
     ``api_get`` returns a list for a collection and a dict for a single object, and
@@ -38,7 +39,11 @@ def _as_object_list(value):
     return []
 
 
-def _timespan_conflicts(biography, person, timespans):
+def _timespan_conflicts(
+    biography: PersonBiography,
+    person: Mapping[str, Any],
+    timespans: Mapping[str, Mapping[str, Any]],
+) -> list[str]:
     """Return the date conflicts between one planned biography and one Person.
 
     The stored lifespan is taken from ``timespans``, a map of listed timespans by
@@ -74,7 +79,11 @@ def _timespan_conflicts(biography, person, timespans):
     return conflicts
 
 
-def _place_conflicts(biography, person, location_cache):
+def _place_conflicts(
+    biography: PersonBiography,
+    person: Mapping[str, Any],
+    location_cache: dict[str, str | None],
+) -> list[str]:
     """Return the place conflicts between one planned biography and one Person.
 
     A planned place is compared with the stored location name, and only when both
@@ -100,7 +109,9 @@ def _place_conflicts(biography, person, location_cache):
     return conflicts
 
 
-def validate_existing_person_biographies(plan) -> None:
+def validate_existing_person_biographies(
+    plan: Mapping[str, PersonBiography] | Iterable[PersonBiography],
+) -> None:
     """Read-only API preflight for existing Person biography conflicts.
 
     Runs before any write, so a clash is reported before the first record changes.

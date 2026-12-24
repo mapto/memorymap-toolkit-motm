@@ -162,7 +162,7 @@ def header(path: Path, domain: str, language: str) -> list[str]:
 
 
 def model_translations(
-    model, field: str
+    model: type[Any], field: str
 ) -> tuple[list[int], dict[int, dict[str, str]]]:
     """Return model IDs and their actual Parler rows without fallback values."""
     translation_model = model._parler_meta.root_model

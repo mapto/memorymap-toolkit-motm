@@ -48,7 +48,9 @@ from header_readers import (
 
 
 def verify_files(
-    data_dir: Path, template_dir: Path, file_to_check=None
+    data_dir: Path,
+    template_dir: Path,
+    file_to_check: str | list[str] | None = None,
 ) -> VerificationResult:
     """Verify Excel files in data_dir against templates in template_dir.
 
@@ -242,7 +244,7 @@ def _print_summary(results: VerificationResult) -> None:
     print()
 
 
-def main():
+def main() -> None:
     """Run the check from the command line and print the report.
 
     The arguments after the script name are passed to ``get_files_to_verify``.

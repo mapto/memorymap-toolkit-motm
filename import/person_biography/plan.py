@@ -14,8 +14,10 @@ problems, such as a missing metadati workbook, raise ``PersonBiographyError``.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Mapping
+
+import pandas as pd
 
 from person_biography.identity import _clean_name, _identity_from_name
 from person_biography.merge import _combine_source_facts, _merge_biographies
@@ -36,7 +38,7 @@ from person_taxonomy import load_person_taxonomy_synonyms
 
 def build_person_biography_plan(
     overview: Mapping[str, list[str] | tuple[str, ...]],
-    dataframe,
+    dataframe: pd.DataFrame,
     data_root: str | Path,
     *,
     synonyms_path: str | Path | None = None,
@@ -145,5 +147,7 @@ def build_person_biography_plan(
     }
 
 
-def _plan_values(plan):
+def _plan_values(
+    plan: Mapping[str, PersonBiography] | Iterable[PersonBiography],
+) -> list[PersonBiography]:
     return list(plan.values()) if isinstance(plan, Mapping) else list(plan)

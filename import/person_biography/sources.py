@@ -17,8 +17,11 @@ classifier matches.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
+
+import pandas as pd
 
 from models import MetadatiRecord
 from person_biography.identity import _clean_name, _identity_from_person_fields
@@ -85,7 +88,9 @@ def _classify_biographical_event(row: Mapping[str, Any]) -> str | None:
     return None
 
 
-def _metadata_people(record: MetadatiRecord, aliases: Mapping[str, str]):
+def _metadata_people(
+    record: MetadatiRecord, aliases: Mapping[str, str]
+) -> dict[str, dict[str, Any]]:
     """Collect metadati birth and death values for each person in a workbook.
 
     ``record`` is the ``MetadatiRecord`` from ``read_person_record``. The main person and each
@@ -230,7 +235,9 @@ def _collect_sheet_facts(
     return facts
 
 
-def _rows_for_sheet(dataframe, workbook_name: str, sheet_name: str):
+def _rows_for_sheet(
+    dataframe: pd.DataFrame, workbook_name: str, sheet_name: str
+) -> list[Mapping[str, Any]]:
     """Return the chronotopi event rows for one workbook and one sheet.
 
     ``dataframe`` can hold events from several workbooks. Rows are kept when their
@@ -252,13 +259,15 @@ def _rows_for_sheet(dataframe, workbook_name: str, sheet_name: str):
     return selected.to_dict("records")
 
 
-def _basename(value: Any) -> str:
+def _basename(value: object) -> str:
     if value is None:
         return ""
     return str(value).replace("\\", "/").rsplit("/", 1)[-1]
 
 
-def _metadata_for_workbook(metadata_path: Path, aliases: Mapping[str, str]):
+def _metadata_for_workbook(
+    metadata_path: Path, aliases: Mapping[str, str]
+) -> dict[str, dict[str, Any]]:
     from metadati import read_person_record
 
     return _metadata_people(read_person_record(metadata_path), aliases)

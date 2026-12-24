@@ -15,7 +15,7 @@ import re
 from urllib.parse import urlparse
 
 
-def clean_str(val):
+def clean_str(val: object) -> str:
     """Return cleaned string or empty string for nan/blank values.
 
     ``None``, ``NaN``, and the text ``"nan"`` or ``"None"`` all become ``""``, so
@@ -37,7 +37,7 @@ def clean_str(val):
     return s
 
 
-def is_empty(val) -> bool:
+def is_empty(val: object) -> bool:
     """Check if a value is None, empty, nan, or a dash placeholder.
 
     ``None``, empty or whitespace-only text, ``"nan"``, ``"None"``, a hyphen, an
@@ -60,7 +60,7 @@ def is_empty(val) -> bool:
     )
 
 
-def extract_urls_from_text(text):
+def extract_urls_from_text(text: object) -> list[str]:
     """Extract URLs from a text field.
 
     Blank input and the text ``"nan"`` return an empty list. A match stops at
@@ -92,7 +92,7 @@ def extract_url_map(text: str) -> tuple[dict[str, str], str]:
     return url_map, remaining.strip()
 
 
-def extract_id_from_url(url):
+def extract_id_from_url(url: object) -> str | None:
     """Extract trailing ID segment from a URL (e.g. .../wiki/Q1794 -> Q1794).
 
     The text after the last ``/`` is returned, so a Wikidata link yields its

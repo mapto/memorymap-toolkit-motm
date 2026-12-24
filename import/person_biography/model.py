@@ -9,6 +9,7 @@ This module does no file or API work.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from timespan import Timespan
@@ -36,7 +37,7 @@ class PersonBiographyConflictError(PersonBiographyError):
     raise it for a stored Person value that does not match the plan.
     """
 
-    def __init__(self, conflicts):
+    def __init__(self, conflicts: Iterable[str]) -> None:
         self.conflicts = tuple(conflicts)
         details = "\n".join(f"- {conflict}" for conflict in self.conflicts)
         super().__init__(f"Person biography conflicts detected:\n{details}")

@@ -17,7 +17,7 @@ from models import Interview
 from utils import clean_str, is_empty
 
 
-def normalize_interview_id(value):
+def normalize_interview_id(value: object) -> str | None:
     """Return the archive-ID format used by the Interview table.
 
     Source files sometimes omit zero-padding, so ``IS_E_170`` becomes
@@ -34,7 +34,7 @@ def normalize_interview_id(value):
     return f"{match.group(1)}_{match.group(2).zfill(5)}"
 
 
-def normalize_interview_date(value):
+def normalize_interview_date(value: object) -> str | None:
     """Convert supported spreadsheet date values to an ISO date string.
 
     ``datetime`` and ``date`` objects are converted directly. Text is accepted as
@@ -58,7 +58,7 @@ def normalize_interview_date(value):
     return None
 
 
-def normalize_interview_type(value):
+def normalize_interview_type(value: object) -> str:
     """Normalize the metadata workbook's interview-type label.
 
     The workbook writes labels such as ``Interview (oral)``. The ``Interview``
@@ -106,8 +106,12 @@ class InterviewDetails:
 
 
 def build_interview_payload(
-    archive_id, *, interviewee=None, interviewer=None, details=None
-):
+    archive_id: str | None,
+    *,
+    interviewee: int | None = None,
+    interviewer: int | None = None,
+    details: InterviewDetails | None = None,
+) -> dict[str, Any] | None:
     """Build the canonical Interview payload shared by all importers.
 
     Returns ``None`` when *archive_id* is blank. ``interviewee`` and ``interviewer``
@@ -124,7 +128,7 @@ def build_interview_payload(
         return None
     details = details or InterviewDetails()
 
-    payload = {"archive_id": archive_id}
+    payload: dict[str, Any] = {"archive_id": archive_id}
     if interviewee:
         payload["interviewee"] = interviewee
     if interviewer:
@@ -142,7 +146,7 @@ def build_interview_payload(
     return payload
 
 
-def parse_interview_id_from_quelle(quelle):
+def parse_interview_id_from_quelle(quelle: str) -> str | None:
     """Extract the interview ID from a quelle Markdown link.
 
     Used when a Belege row leaves ``interview_id`` blank. The ``quelle`` column

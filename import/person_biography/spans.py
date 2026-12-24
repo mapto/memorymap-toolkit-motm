@@ -11,13 +11,14 @@ calls.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from timespan import Timespan, parse_timespan
 from utils import clean_str
 
 
-def _parse_span(value: Any) -> Timespan | None:
+def _parse_span(value: object) -> Timespan | None:
     """Parse one date text into a ``Timespan``, or return None.
 
     Empty text, text that ``parse_timespan`` rejects, an overflowing date, and a
@@ -43,7 +44,7 @@ def _parse_span(value: Any) -> Timespan | None:
     )
 
 
-def _span_from_interval(value: Any) -> Timespan | None:
+def _span_from_interval(value: object) -> Timespan | None:
     """Return a ``Timespan`` for a metadati date interval, or None.
 
     Metadati stores an interval as a two-item ``(start, end)`` pair of ISO date
@@ -172,7 +173,7 @@ def _merge_span(
     return intersection
 
 
-def _stored_date_span(value: Any, metadata_span: Timespan | None) -> Timespan | None:
+def _stored_date_span(value: object, metadata_span: Timespan | None) -> Timespan | None:
     """Read a date already stored in Memory Map as a span, for comparison.
 
     The stored value is taken as a single day. If the metadata span starts on that

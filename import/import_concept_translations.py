@@ -34,6 +34,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from docpie import docpie
+from psycopg2.extensions import connection as PgConnection
 
 from concept_po import ConceptTranslationError, parse_po
 from concept_translations import (
@@ -99,7 +100,7 @@ def validate_catalogs(concepts: dict[int, dict[str, str]], catalogs: Catalogs) -
             )
 
 
-def import_catalogs(connection, catalogs: Catalogs) -> int:
+def import_catalogs(connection: PgConnection, catalogs: Catalogs) -> int:
     """Upsert all three language rows and return the number of attempted rows.
 
     This function never commits. ``main`` runs it inside the psycopg2

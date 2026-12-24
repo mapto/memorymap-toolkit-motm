@@ -16,13 +16,14 @@ this module reads or writes the API.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from person_taxonomy import person_taxonomy_key
 from utils import clean_str
 
 
-def _clean_name(value: Any) -> str:
+def _clean_name(value: object) -> str:
     return " ".join(clean_str(value).split()).strip(" ,")
 
 
@@ -91,11 +92,13 @@ def _identity_from_person_fields(
     return person_taxonomy_key(fallback) if fallback else None
 
 
-def _api_identity(person: Mapping[str, Any], aliases: Mapping[str, str]):
+def _api_identity(person: Mapping[str, Any], aliases: Mapping[str, str]) -> str | None:
     return _identity_from_person_fields(person, aliases)
 
 
-def _people_by_identity(people, aliases):
+def _people_by_identity(
+    people: Iterable[Mapping[str, Any]], aliases: Mapping[str, str]
+) -> dict[str, list[Mapping[str, Any]]]:
     """Index Person records by identity key, keeping every record per key.
 
     The validate step passes in the Person list it has already fetched, so the

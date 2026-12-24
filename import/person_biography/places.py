@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any, Mapping
+from collections.abc import Mapping
 
 from api_client import api_get
 from locations import taxonomy_alias
 from utils import clean_str
 
 
-def _clean_place(value: Any) -> str | None:
+def _clean_place(value: object) -> str | None:
     """Return the first line of a place cell, or None for a placeholder.
 
     Cells that hold ``?``, ``-``, ``n/a``, ``unknown``, or a bare number are read
@@ -69,7 +69,7 @@ def _normalized_place(value: str) -> str:
     return " ".join(sorted(re.findall(r"[^\W_]+", unaccented, flags=re.UNICODE)))
 
 
-def _place_match_keys(value: Any) -> set[str]:
+def _place_match_keys(value: object) -> set[str]:
     """Return every normalized key under which a place spelling can match.
 
     The cleaned place is always a candidate. When ``taxonomy_alias`` gives a
@@ -105,7 +105,7 @@ def _place_match_keys(value: Any) -> set[str]:
     return keys
 
 
-def place_names_equivalent(left: Any, right: Any) -> bool:
+def place_names_equivalent(left: object, right: object) -> bool:
     """Compare place spellings conservatively, allowing reviewed aliases/details.
 
     Returns True when the two values share at least one key from
@@ -140,7 +140,9 @@ def _merge_place(
     return existing or incoming
 
 
-def _location_name(location_id: Any, cache: dict[str, str | None]) -> str | None:
+def _location_name(
+    location_id: int | str, cache: dict[str, str | None]
+) -> str | None:
     """Return the current name of a Memory Map location, read through a cache.
 
     The first lookup of each ID makes one ``GET locations/{id}`` and stores the

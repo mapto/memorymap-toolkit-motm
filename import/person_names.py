@@ -9,19 +9,20 @@ makes a request, so the matching rules can be tested without a server.
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from collections.abc import Iterable, Sequence
+from typing import Any, NamedTuple
 
 from person_taxonomy import person_taxonomy_alias, person_taxonomy_key
 from utils import clean_str
 
 
-def _clean_person_name(value):
+def _clean_person_name(value: object) -> str:
     value = clean_str(value)
     value = re.sub(r"\([^)]*\)", "", value)
     return " ".join(value.split()).strip(" ,\u2013-")
 
 
-def _normalize_person_name(value):
+def _normalize_person_name(value: object) -> str:
     """Normalize a workbook name for comparison with split Person fields.
 
     Runs ``_clean_person_name`` to drop parenthetical role notes and stray
@@ -33,20 +34,20 @@ def _normalize_person_name(value):
     return _clean_person_name(value).casefold()
 
 
-def _name_tokens(value):
+def _name_tokens(value: object) -> list[str]:
     return _normalize_person_name(value).split()
 
 
-def _is_subsequence(needles, haystack):
+def _is_subsequence(needles: Sequence[str], haystack: Iterable[str]) -> bool:
     iterator = iter(haystack)
     return all(any(token == candidate for candidate in iterator) for token in needles)
 
 
-def _person_alias_target(value):
+def _person_alias_target(value: str) -> str | None:
     return person_taxonomy_alias(value)
 
 
-def _person_identity_key(person):
+def _person_identity_key(person: dict[str, Any]) -> str:
     """Return the taxonomy key that identifies a stored Person by name.
 
     A Person can hold a current and a previous given or family name after a
@@ -81,7 +82,7 @@ def _person_identity_key(person):
     return person_taxonomy_key(f"{family_name}, {given_name}")
 
 
-def _canonical_person_parts(label):
+def _canonical_person_parts(label: str) -> tuple[str, str] | None:
     """Split a ``Family, Given`` alias target into ``(given, family)``.
 
     The split happens at the first comma, and both parts are stripped. Returns
@@ -100,7 +101,9 @@ def _canonical_person_parts(label):
     return given_name, family_name
 
 
-def _find_person_by_name(persons, raw_name):
+def _find_person_by_name(
+    persons: Iterable[dict[str, Any]], raw_name: str
+) -> dict[str, Any] | None:
     """Find one existing Person represented by a combined source name.
 
     Source sheets normally contain ``given family`` while the API returns
@@ -146,7 +149,9 @@ def _find_person_by_name(persons, raw_name):
     return best_person
 
 
-def _is_split_of_canonical_name(person, given, family):
+def _is_split_of_canonical_name(
+    person: dict[str, Any], given: str, family: str
+) -> bool:
     """Return True when a duplicate stores the canonical name split differently.
 
     A source label without a surname, such as the sheet ``Tante 1``, was once
@@ -175,7 +180,7 @@ class _PersonName(NamedTuple):
     identity_key: str
 
 
-def _person_name_parts(raw_name, alias_target):
+def _person_name_parts(raw_name: str, alias_target: str | None) -> _PersonName:
     """Derive the name fields that ``get_person_id`` stores, searches, and caches under.
 
     A usable reviewed alias target (``Family, Given``) supplies the canonical names.
@@ -203,7 +208,11 @@ def _person_name_parts(raw_name, alias_target):
     return _PersonName(given, family, raw_name, person_taxonomy_key(label))
 
 
-def _pick_alias_person(identity_matches, identifier_matches, identity_key):
+def _pick_alias_person(
+    identity_matches: list[dict[str, Any]],
+    identifier_matches: list[dict[str, Any]],
+    identity_key: str,
+) -> dict[str, Any] | None:
     """Choose the Person a reviewed alias resolves to, or ``None`` when there is no candidate.
 
     A Person matched by identifier wins, and the lowest ID breaks a tie. Otherwise
@@ -225,7 +234,9 @@ def _pick_alias_person(identity_matches, identifier_matches, identity_key):
     return identity_matches[0] if identity_matches else None
 
 
-def _check_alias_identifier(match, raw_name, identifier):
+def _check_alias_identifier(
+    match: dict[str, Any], raw_name: str, identifier: str | None
+) -> None:
     """Raise ``ValueError`` when *match* already has a different identifier than the one requested."""
     if identifier and match.get("identifier") and match.get("identifier") != identifier:
         raise ValueError(
@@ -235,7 +246,9 @@ def _check_alias_identifier(match, raw_name, identifier):
         )
 
 
-def _previous_name_updates(match, given, family):
+def _previous_name_updates(
+    match: dict[str, Any], given: str, family: str
+) -> dict[str, str]:
     """Return the ``previous_*`` fields to store when a Person is renamed.
 
     A stored name that differs from the canonical one is kept as the previous name,

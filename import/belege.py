@@ -71,7 +71,7 @@ SELF_MENTION_RE = re.compile(r"_self\s*$", re.IGNORECASE)
 CLASSIFICATION_PRIORITY = {"gelb": 1, "cyan": 2, "ohne": 3}
 
 
-def resolve_priority(raw_classification) -> int | None:
+def resolve_priority(raw_classification: object) -> int | None:
     """Map a sheet's raw ``markierung`` value to its editorial priority rank.
 
     Comparison is case-insensitive and ignores surrounding whitespace. Values

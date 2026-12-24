@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 import requests
 from requests.exceptions import ConnectionError as ReqConnectionError
@@ -25,7 +27,7 @@ _MAX_RETRIES = 5
 _RETRY_DELAY = 3  # seconds
 
 
-def _retry(fn, *args, **kwargs):  # type: ignore[no-untyped-def]
+def _retry[T](fn: Callable[..., T], *args: object, **kwargs: object) -> T:
     """Retry *fn* on connection errors (e.g. Django auto-reload).
 
     Connection errors, chunked-encoding errors, and ``ConnectionResetError``
@@ -58,7 +60,7 @@ def _retry(fn, *args, **kwargs):  # type: ignore[no-untyped-def]
     raise RuntimeError("unreachable")  # keeps pyright happy
 
 
-def login(username="admin", password="admin"):
+def login(username: str = "admin", password: str = "admin") -> bool:
     """Authenticate with the Django admin and configure CSRF headers.
 
     Sends a GET and then a POST to ``LOGIN_URL``, then sets ``X-CSRFToken`` and
@@ -91,7 +93,10 @@ def login(username="admin", password="admin"):
 # ---------------------------------------------------------------------------
 
 
-def api_get(endpoint, params=None):
+# Returns parsed JSON: a list endpoint gives a list, a detail URL gives one object.
+def api_get(
+    endpoint: str, params: Mapping[str, object] | None = None
+) -> Any:  # noqa: ANN401
     """Return all objects from a list endpoint, or one detail body.
 
     ``endpoint`` is relative to ``BASE_URL`` and ``params`` holds query filters
@@ -102,7 +107,7 @@ def api_get(endpoint, params=None):
     key, such as a plain list or a single object from ``persons/<id>``, is
     returned as parsed JSON unchanged. Error statuses raise ``HTTPError``.
     """
-    request_params = dict(params or {})
+    request_params: dict[str, object] | None = dict(params or {})
     request_params.setdefault("limit", 10000)
     url = f"{BASE_URL}/{endpoint}/"
     results = []
@@ -121,7 +126,10 @@ def api_get(endpoint, params=None):
     return results
 
 
-def api_post(endpoint, payload, fail_on_error=True):
+# Returns parsed JSON: a dict for a created object, a list for a concept create.
+def api_post(
+    endpoint: str, payload: Mapping[str, object], fail_on_error: bool = True
+) -> Any:  # noqa: ANN401
     """Create one object at *endpoint* and return the parsed JSON response.
 
     An error status makes the function print the response body before raising
@@ -142,18 +150,22 @@ def api_post(endpoint, payload, fail_on_error=True):
     return resp.json()
 
 
-def api_patch(endpoint, obj_id, payload):
+def api_patch(
+    endpoint: str, obj_id: int | str, payload: Mapping[str, object]
+) -> dict[str, Any]:
     resp = _retry(SESSION.patch, f"{BASE_URL}/{endpoint}/{obj_id}/", json=payload)
     resp.raise_for_status()
     return resp.json()
 
 
-def api_delete(endpoint, obj_id):
+def api_delete(endpoint: str, obj_id: int | str) -> None:
     resp = _retry(SESSION.delete, f"{BASE_URL}/{endpoint}/{obj_id}/")
     resp.raise_for_status()
 
 
-def api_bulk_upsert(endpoint, items):
+def api_bulk_upsert(
+    endpoint: str, items: Sequence[Mapping[str, object]]
+) -> dict[str, Any]:
     """Create or update many objects in one request.
 
     The request goes to the viewset's ``bulk_upsert`` action. Each item is
@@ -171,7 +183,9 @@ def api_bulk_upsert(endpoint, items):
     return resp.json()
 
 
-def api_bulk_update(endpoint, items):
+def api_bulk_update(
+    endpoint: str, items: Sequence[Mapping[str, object]]
+) -> dict[str, Any]:
     """Update many objects by ID in one request.
 
     The request goes to the ``bulk_update`` action. Each item must include its
@@ -188,7 +202,9 @@ def api_bulk_update(endpoint, items):
     return resp.json()
 
 
-def api_bulk_create(endpoint, items):
+def api_bulk_create(
+    endpoint: str, items: Sequence[Mapping[str, object]]
+) -> dict[str, Any]:
     """Create many objects in one request (no matching/upsert).
 
     Nothing is matched, so sending the same batch twice creates duplicates. Use

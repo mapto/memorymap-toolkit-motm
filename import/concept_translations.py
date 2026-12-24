@@ -33,8 +33,10 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 import psycopg2
+from psycopg2.extensions import connection as PgConnection
 
 from concept_po import CatalogEntry, ConceptTranslationError
 
@@ -138,7 +140,9 @@ def load_dotenv(path: Path) -> dict[str, str]:
     return values
 
 
-def database_connection(dotenv_path: Path, overrides: dict[str, str] | None = None):
+def database_connection(
+    dotenv_path: Path, overrides: dict[str, str] | None = None
+) -> PgConnection:
     """Open a PostgreSQL connection from ``.env`` defaults and CLI overrides.
 
     The compose stack exposes different host/port pairs from inside and
@@ -161,7 +165,7 @@ def database_connection(dotenv_path: Path, overrides: dict[str, str] | None = No
     )
 
 
-def fetch_concepts(connection) -> dict[int, dict[str, str]]:
+def fetch_concepts(connection: PgConnection) -> dict[int, dict[str, str]]:
     """Return every Concept label grouped by database ID and language.
 
     The master ID is retained as the primary identity because labels are not
@@ -437,7 +441,7 @@ def bootstrap_catalogs(
     return catalogs
 
 
-def connection_from_arguments(args):
+def connection_from_arguments(args: dict[str, Any]) -> PgConnection:
     """Adapt docpie's option mapping to the shared DB connection helper.
 
     Both command-line entry points pass their parsed options here. The

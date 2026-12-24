@@ -24,11 +24,16 @@ why the validate step runs first.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any
 
 from api_client import api_get, api_patch, get_or_create_timespan, get_person_id
 from locations import get_or_create_location
-from person_biography.model import PersonBiographyConflictError, PersonBiographyError
+from person_biography.model import (
+    PersonBiography,
+    PersonBiographyConflictError,
+    PersonBiographyError,
+)
 from person_biography.places import _location_name, place_names_equivalent
 from person_biography.plan import _plan_values
 from person_biography.spans import _span_intersection, _span_label, _stored_date_span
@@ -37,7 +42,7 @@ from utils import clean_str
 
 
 def _choose_date(
-    current_value: Any,
+    current_value: object,
     incoming_span: Timespan | None,
     metadata_span: Timespan | None,
     *,
@@ -96,7 +101,7 @@ def _choose_date(
     )
 
 
-def _stored_timespan(timespan_id):
+def _stored_timespan(timespan_id: int | str | None) -> Mapping[str, Any]:
     """Return the stored timespan for a Person's lifespan ID, or an empty dict.
 
     An empty dict is returned when there is no ID, or when the API does not return
@@ -108,7 +113,11 @@ def _stored_timespan(timespan_id):
     return result if isinstance(result, Mapping) else {}
 
 
-def _lifespan_patch(biography, timespan_id, current_timespan):
+def _lifespan_patch(
+    biography: PersonBiography,
+    timespan_id: int | str | None,
+    current_timespan: Mapping[str, Any],
+) -> dict[str, Any]:
     """Return the ``lifespan`` change for one Person, or an empty dict.
 
     Both dates are chosen with ``_choose_date`` before any write. A timespan is
@@ -143,8 +152,12 @@ def _lifespan_patch(biography, timespan_id, current_timespan):
 
 
 def _place_patch(
-    biography, person, location_cache, locations_db, location_concept_resolver
-):
+    biography: PersonBiography,
+    person: Mapping[str, Any],
+    location_cache: dict[str, str | None],
+    locations_db: Mapping[str, Mapping[str, Any]] | None,
+    location_concept_resolver: Callable[[str], int | None] | None,
+) -> dict[str, Any]:
     """Return the birth and death place fields to set on a Person.
 
     A stored place is never replaced. It is compared with the planned place by
@@ -183,7 +196,10 @@ def _place_patch(
 
 
 def import_person_biographies(
-    plan, *, locations_db=None, location_concept_resolver=None
+    plan: Mapping[str, PersonBiography] | Iterable[PersonBiography],
+    *,
+    locations_db: Mapping[str, Mapping[str, Any]] | None = None,
+    location_concept_resolver: Callable[[str], int | None] | None = None,
 ) -> list[int]:
     """Write each planned biography to its Person and return the Person IDs.
 
