@@ -3,7 +3,12 @@
 
 {% block content %}
 <div class="container-fluid mt-4">
+    {% if selected_concept %}
+    <p><a href="{% url 'source_category_heatmap' %}">← {% trans "All concepts" %}</a></p>
+    <h1>{% trans "Sources" %} × {{ selected_concept.label }}</h1>
+    {% else %}
     <h1>{% trans "Sources" %} × {% trans "Concepts" %}</h1>
+    {% endif %}
     <div class="table-responsive">
     <table class="table table-bordered table-sm text-center" id="heatmap-table">
         <thead>
@@ -22,7 +27,12 @@
             <tr>
                 <td class="text-left font-weight-bold" style="position:sticky;left:0;background:#fff;z-index:1;">
                     {% if row.concept.icon %}<i class="fas {{ row.concept.icon }}"></i> {% endif %}
+                    {% if selected_concept %}
                     <a href="{% url 'concept_detail' row.concept.pk %}">{{ row.concept.label }}</a>
+                    {% else %}
+                    <a href="?concept={{ row.concept.pk }}">{{ row.concept.label }}</a>
+                    <a href="{% url 'concept_detail' row.concept.pk %}" class="text-muted ml-1" title="{% trans 'Concept details' %}"><i class="fas fa-info-circle"></i></a>
+                    {% endif %}
                 </td>
                 {% for count in row.cells %}
                 <td class="heatmap-cell" data-count="{{ count }}">

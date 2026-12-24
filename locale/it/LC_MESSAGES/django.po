@@ -115,6 +115,14 @@ msgstr "Mappa"
 msgid "Concepts"
 msgstr "Concetti"
 
+#: templates/mmt_motm/source_category_heatmap.html:7
+msgid "All concepts"
+msgstr "Tutti i concetti"
+
+#: templates/mmt_motm/source_category_heatmap.html:34
+msgid "Concept details"
+msgstr "Dettagli del concetto"
+
 #: templates/mmt_map/base.html:102 templates/mmt_map/base.html:118
 msgid "Word Cloud"
 msgstr "Nuvola di parole"
