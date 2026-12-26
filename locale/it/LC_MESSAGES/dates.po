@@ -1,0 +1,257 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: motm\n"
+"PO-Revision-Date: 2026-12-26 09:30\n"
+"Last-Translator: \n"
+"Language-Team: Italian\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Crowdin-Project: motm\n"
+"X-Crowdin-Project-ID: 925547\n"
+"X-Crowdin-Language: it\n"
+"X-Crowdin-File: /alignment/locale/de/LC_MESSAGES/dates.po\n"
+"X-Crowdin-File-ID: 30\n"
+
+msgctxt "date-word"
+msgid "januar"
+msgstr "gennaio"
+
+msgctxt "date-word"
+msgid "februar"
+msgstr "febbraio"
+
+msgctxt "date-word"
+msgid "märz"
+msgstr "marzo"
+
+msgctxt "date-word"
+msgid "april"
+msgstr "aprile"
+
+msgctxt "date-word"
+msgid "mai"
+msgstr "maggio"
+
+msgctxt "date-word"
+msgid "juni"
+msgstr "giugno"
+
+msgctxt "date-word"
+msgid "juli"
+msgstr "luglio"
+
+msgctxt "date-word"
+msgid "august"
+msgstr "agosto"
+
+msgctxt "date-word"
+msgid "september"
+msgstr "settembre"
+
+msgctxt "date-word"
+msgid "oktober"
+msgstr "ottobre"
+
+msgctxt "date-word"
+msgid "november"
+msgstr "novembre"
+
+msgctxt "date-word"
+msgid "dezember"
+msgstr "dicembre"
+
+msgctxt "date-word"
+msgid "jan."
+msgstr "gen."
+
+msgctxt "date-word"
+msgid "feb."
+msgstr ""
+
+msgctxt "date-word"
+msgid "febr."
+msgstr "feb."
+
+msgctxt "date-word"
+msgid "mär."
+msgstr "mar."
+
+msgctxt "date-word"
+msgid "apr."
+msgstr ""
+
+msgctxt "date-word"
+msgid "jun."
+msgstr "giu."
+
+msgctxt "date-word"
+msgid "jul."
+msgstr "lug."
+
+msgctxt "date-word"
+msgid "aug."
+msgstr "ago."
+
+msgctxt "date-word"
+msgid "sep."
+msgstr "set."
+
+msgctxt "date-word"
+msgid "sept."
+msgstr "set."
+
+msgctxt "date-word"
+msgid "okt."
+msgstr "ott."
+
+msgctxt "date-word"
+msgid "nov."
+msgstr ""
+
+msgctxt "date-word"
+msgid "dez."
+msgstr "dic."
+
+msgctxt "date-word"
+msgid "frühling"
+msgstr "primavera"
+
+msgctxt "date-word"
+msgid "frühjahr"
+msgstr "primavera"
+
+msgctxt "date-word"
+msgid "sommer"
+msgstr "estate"
+
+msgctxt "date-word"
+msgid "herbst"
+msgstr "autunno"
+
+msgctxt "date-word"
+msgid "winter"
+msgstr "inverno"
+
+msgctxt "date-word"
+msgid "anfang"
+msgstr "inizio"
+
+msgctxt "date-word"
+msgid "mitte"
+msgstr "metà"
+
+msgctxt "date-word"
+msgid "ende"
+msgstr "fine"
+
+msgctxt "date-word"
+msgid "ab"
+msgstr "dal"
+
+msgctxt "date-word"
+msgid "bis"
+msgstr "fino al"
+
+msgctxt "date-word"
+msgid "seit"
+msgstr "dal"
+
+msgctxt "date-word"
+msgid "vor"
+msgstr "prima del"
+
+msgctxt "date-word"
+msgid "nach"
+msgstr "dopo il"
+
+msgctxt "date-word"
+msgid "um"
+msgstr "intorno al"
+
+msgctxt "date-word"
+msgid "zwischen"
+msgstr "tra il"
+
+msgctxt "date-word"
+msgid "und"
+msgstr "e il"
+
+msgctxt "date-word"
+msgid "ca."
+msgstr ""
+
+msgctxt "date-word"
+msgid "circa"
+msgstr ""
+
+msgctxt "date-word"
+msgid "laufend"
+msgstr "in corso"
+
+msgctxt "date-word"
+msgid "unklar"
+msgstr "poco chiaro"
+
+msgctxt "date-word"
+msgid "jahre"
+msgstr "anni"
+
+msgctxt "date-word"
+msgid "weltkrieg"
+msgstr "guerra mondiale"
+
+msgctxt "date-word"
+msgid "handschriftlich"
+msgstr "manoscritto"
+
+msgctxt "date-word"
+msgid "gelesen"
+msgstr "letto"
+
+msgctxt "date-word"
+msgid "nicht"
+msgstr "non"
+
+msgctxt "date-word"
+msgid "in"
+msgstr "nei"
+
+msgctxt "date-word"
+msgid "metadaten"
+msgstr "metadati"
+
+msgctxt "date-word"
+msgid "verifizierbar"
+msgstr "verificabile"
+
+msgctxt "date-word"
+msgid "jahrestag"
+msgstr "anniversario"
+
+msgctxt "date-word"
+msgid "der"
+msgstr "della"
+
+msgctxt "date-word"
+msgid "verschleppung"
+msgstr "deportazione"
+
+msgctxt "date-word"
+msgid "esthers"
+msgstr "di Esther"
+
+msgctxt "date-ordinal-noun"
+msgid "weltkrieg"
+msgstr "%(ordinal)s guerra mondiale"
+
+msgctxt "date-ordinal"
+msgid "1"
+msgstr "Prima"
+
+msgctxt "date-ordinal"
+msgid "2"
+msgstr "Seconda"
+
