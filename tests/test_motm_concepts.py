@@ -7,7 +7,7 @@ from mmt_motm.models import (
     Extraction,
 )
 from mmt_motm.views import ConceptTaxonomyView
-from mmt_motm.views.concept_views import concept_correlations
+from mmt_motm.views.concept_views import concept_correlation_groups, concept_correlations
 
 
 class ConceptTaxonomyViewTests(TestCase):
@@ -121,3 +121,38 @@ class ConceptCorrelationTests(TestCase):
 
         assert response.status_code == 200
         assert response.context["min_weight"] == 2
+
+    def test_groups_are_citation_concept_sets_largest_first(self):
+        groups = concept_correlation_groups()
+
+        assert [
+            ([concept["label"] for concept in group["concepts"]], group["citations"])
+            for group in groups
+        ] == [
+            (["Alpha", "Beta", "Gamma"], 1),
+            (["Alpha", "Beta"], 2),
+            (["Alpha", "Gamma"], 1),
+        ]
+
+    def test_concepts_without_a_shared_citation_are_not_grouped(self):
+        delta = self.make_concept("Delta")
+        epsilon = self.make_concept("Epsilon")
+        Extraction.objects.create().concepts.set([delta, epsilon])
+
+        groups = concept_correlation_groups()
+        group_sets = [
+            {concept["label"] for concept in group["concepts"]} for group in groups
+        ]
+
+        assert {"Delta", "Epsilon"} in group_sets
+        assert not any({"Alpha", "Delta"} <= group_set for group_set in group_sets)
+
+    def test_groups_page_lists_groups_from_context(self):
+        response = self.client.get(reverse("concept_correlation_groups"))
+
+        assert response.status_code == 200
+        assert [len(group["concepts"]) for group in response.context["groups"]] == [
+            3,
+            2,
+            2,
+        ]

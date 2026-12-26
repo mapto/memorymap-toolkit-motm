@@ -138,6 +138,15 @@ msgstr "Correlazioni"
 msgid "Concept correlations"
 msgstr "Correlazioni tra concetti"
 
+msgid "Correlation groups"
+msgstr "Gruppi di correlazione"
+
+msgid "Each row is a set of concepts assigned together on at least one citation. Larger sets come first."
+msgstr "Ogni riga è un insieme di concetti assegnati insieme ad almeno una citazione. Gli insiemi più grandi compaiono per primi."
+
+msgid "Size"
+msgstr "Dimensione"
+
 msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
 msgstr "Due concetti sono collegati quando sono assegnati alla stessa citazione. Lo spessore di un collegamento indica il numero di citazioni condivise."
 

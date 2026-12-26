@@ -1,0 +1,37 @@
+{% extends "mmt_map/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h1>{% trans "Correlation groups" %}</h1>
+    <p class="text-muted">
+        {% trans "Each row is a set of concepts assigned together on at least one citation. Larger sets come first." %}
+    </p>
+    {% if groups %}
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>{% trans "Size" %}</th>
+                <th>{% trans "Citations" %}</th>
+                <th>{% trans "Concepts" %}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for group in groups %}
+            <tr>
+                <td>{{ group.concepts|length }}</td>
+                <td>{{ group.citations }}</td>
+                <td>
+                    {% for concept in group.concepts %}
+                    <a href="{{ concept.url }}">{{ concept.label }}</a>{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>{% trans "No correlations found." %}</p>
+    {% endif %}
+</div>
+{% endblock %}

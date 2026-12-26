@@ -19,6 +19,7 @@ from .api_views import (
 )
 from .bulk_actions import BulkMixin
 from .concept_views import (
+    ConceptCorrelationGroupsView,
     ConceptCorrelationView,
     ConceptDetailView,
     ConceptListView,
@@ -59,6 +60,7 @@ from .taxonomy import (
 
 __all__ = [
     "BulkMixin",
+    "ConceptCorrelationGroupsView",
     "ConceptCorrelationView",
     "ConceptDetailView",
     "ConceptListView",

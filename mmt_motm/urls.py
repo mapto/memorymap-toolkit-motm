@@ -60,6 +60,11 @@ urlpatterns = [
         name="concept_correlations",
     ),
     path(
+        "concepts/correlations/groups/",
+        views.ConceptCorrelationGroupsView.as_view(),
+        name="concept_correlation_groups",
+    ),
+    path(
         "concepts/<int:pk>/", views.ConceptDetailView.as_view(), name="concept_detail"
     ),
     path("concepts/search/", views.concept_search, name="concept_search"),

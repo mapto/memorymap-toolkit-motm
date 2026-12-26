@@ -34,11 +34,7 @@ def concept_correlations(min_weight):
     """
     parent_map = dict(Concept.objects.values_list("id", "parent_id"))
 
-    extraction_concepts = defaultdict(set)
-    for extraction_id, concept_id in Extraction.objects.filter(
-        concepts__isnull=False
-    ).values_list("id", "concepts__id"):
-        extraction_concepts[extraction_id].add(concept_id)
+    extraction_concepts = _extraction_concept_map()
 
     pair_counts = Counter()
     mention_counts = Counter()
@@ -69,6 +65,58 @@ def concept_correlations(min_weight):
     return nodes, links
 
 
+def _extraction_concept_map():
+    """Map each extraction id to the set of concept ids assigned to it."""
+    extraction_concepts = defaultdict(set)
+    for extraction_id, concept_id in Extraction.objects.filter(
+        concepts__isnull=False
+    ).values_list("id", "concepts__id"):
+        extraction_concepts[extraction_id].add(concept_id)
+    return extraction_concepts
+
+
+def concept_correlation_groups():
+    """Group concepts by the citations they are assigned to together.
+
+    Each distinct set of two or more concepts found on a citation is one group;
+    ``citations`` counts how many citations carry exactly that set. Groups are
+    sorted by number of concepts, then citation count, then first label.
+    """
+    set_counts = Counter(
+        frozenset(concept_ids)
+        for concept_ids in _extraction_concept_map().values()
+        if len(concept_ids) >= 2
+    )
+    labels = {
+        concept.pk: concept.label
+        for concept in Concept.objects.filter(
+            pk__in={cid for concept_set in set_counts for cid in concept_set}
+        )
+    }
+    groups = []
+    for concept_set, citations in set_counts.items():
+        concepts = sorted(
+            (
+                {
+                    "id": cid,
+                    "label": labels[cid],
+                    "url": reverse("concept_detail", args=[cid]),
+                }
+                for cid in concept_set
+            ),
+            key=lambda concept: concept["label"],
+        )
+        groups.append({"concepts": concepts, "citations": citations})
+    groups.sort(
+        key=lambda group: (
+            -len(group["concepts"]),
+            -group["citations"],
+            group["concepts"][0]["label"],
+        )
+    )
+    return groups
+
+
 class ConceptCorrelationView(TemplateView):
     """Force-directed graph of concepts that are tagged on the same extractions."""
 
@@ -93,6 +141,17 @@ class ConceptCorrelationView(TemplateView):
                 "link_count": len(links),
             }
         )
+        return context
+
+
+class ConceptCorrelationGroupsView(TemplateView):
+    """Table of concept sets assigned together on citations, largest first."""
+
+    template_name = "mmt_motm/concept_correlation_groups.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["groups"] = concept_correlation_groups()
         return context
 
 

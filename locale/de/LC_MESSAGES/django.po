@@ -138,6 +138,15 @@ msgstr "Korrelationen"
 msgid "Concept correlations"
 msgstr "Konzept-Korrelationen"
 
+msgid "Correlation groups"
+msgstr "Korrelationsgruppen"
+
+msgid "Each row is a set of concepts assigned together on at least one citation. Larger sets come first."
+msgstr "Jede Zeile ist eine Menge von Konzepten, die gemeinsam auf mindestens einem Zitat vergeben sind. Größere Mengen stehen zuerst."
+
+msgid "Size"
+msgstr "Größe"
+
 msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
 msgstr "Zwei Konzepte sind verbunden, wenn sie im selben Zitat vergeben sind. Die Dicke einer Verbindung entspricht der Anzahl gemeinsamer Zitate."
 
