@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: motm\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-08-28 11:01+0000\n"
-"PO-Revision-Date: 2026-10-22 13:47\n"
+"PO-Revision-Date: 2026-12-26 09:30\n"
 "Last-Translator: \n"
 "Language-Team: Italian\n"
 "Language: it_IT\n"
@@ -115,6 +115,14 @@ msgstr "Mappa"
 msgid "Concepts"
 msgstr "Concetti"
 
+#: templates/mmt_motm/source_category_heatmap.html:7
+msgid "All concepts"
+msgstr "Tutti i concetti"
+
+#: templates/mmt_motm/source_category_heatmap.html:34
+msgid "Concept details"
+msgstr "Dettagli del concetto"
+
 #: templates/mmt_map/base.html:102 templates/mmt_map/base.html:118
 msgid "Word Cloud"
 msgstr "Nuvola di parole"
@@ -124,11 +132,59 @@ msgstr "Nuvola di parole"
 msgid "Taxonomy"
 msgstr "Tassonomia"
 
+msgid "Correlations"
+msgstr "Correlazioni"
+
+msgid "Concept correlations"
+msgstr "Correlazioni tra concetti"
+
+msgid "Correlation groups"
+msgstr "Gruppi di correlazione"
+
+msgid "Each row is a set of concepts assigned together on at least one citation. Larger sets come first."
+msgstr "Ogni riga è un insieme di concetti assegnati insieme ad almeno una citazione. Gli insiemi più grandi compaiono per primi."
+
+msgid "Size"
+msgstr "Dimensione"
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr "Due concetti sono collegati quando sono assegnati alla stessa citazione. Lo spessore di un collegamento indica il numero di citazioni condivise."
+
+msgid "Minimum shared citations"
+msgstr "Numero minimo di citazioni condivise"
+
+msgid "Apply"
+msgstr "Applica"
+
+msgid "concepts"
+msgstr "concetti"
+
+msgid "links"
+msgstr "collegamenti"
+
+msgid "No correlations found."
+msgstr "Nessuna correlazione trovata."
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
 msgid "People"
 msgstr "Persone"
+
+msgid "Persons"
+msgstr "Persone"
+
+msgid "Individuals"
+msgstr "Individui"
+
+msgid "Person Taxonomy"
+msgstr "Tassonomia delle persone"
+
+msgid "Select an entry to show its people on the map."
+msgstr "Seleziona una voce per mostrare le sue persone sulla mappa."
+
+msgid "Person profile"
+msgstr "Scheda persona"
 
 #: templates/mmt_map/base.html:116 templates/mmt_motm/location_list.html:6
 #: templates/mmt_motm/text_only.html:37
@@ -142,6 +198,14 @@ msgstr "Luoghi"
 #: templates/mmt_motm/text_only.html:23
 msgid "Events"
 msgstr "Eventi"
+
+#: templates/mmt_motm/location_detail.html:103
+msgid "Citations"
+msgstr "Citazioni"
+
+#: templates/mmt_motm/location_detail.html:134
+msgid "No citations found."
+msgstr "Nessuna citazione trovata."
 
 #: templates/mmt_map/base.html:133 templates/mmt_map/base.html:146
 msgid "List"
@@ -434,10 +498,6 @@ msgstr "Concetto"
 msgid "Language"
 msgstr "Lingua"
 
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr "Nessuna estrazione."
-
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
 msgid "Source %(archive_id)s"
@@ -685,10 +745,6 @@ msgstr "Gerarchia"
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
 msgstr "Registrato"
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
-msgstr "Estrazioni"
 
 #: templates/mmt_motm/text_only.html:89
 msgid "Map-based pages"
