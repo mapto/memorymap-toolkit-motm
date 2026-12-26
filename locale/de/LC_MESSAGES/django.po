@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: motm\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-08-28 11:01+0000\n"
-"PO-Revision-Date: 2026-09-07 08:23\n"
+"PO-Revision-Date: 2026-12-26 09:30\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -14,8 +14,8 @@ msgstr ""
 "X-Crowdin-Project: motm\n"
 "X-Crowdin-Project-ID: 925547\n"
 "X-Crowdin-Language: de\n"
-"X-Crowdin-File: /alignment/locale/en/LC_MESSAGES/django.po\n"
-"X-Crowdin-File-ID: 14\n"
+"X-Crowdin-File: /alignment/locale/de/LC_MESSAGES/django.po\n"
+"X-Crowdin-File-ID: 20\n"
 
 #: mmt_map/forms.py:16 mmt_map/forms.py:30 mmt_map/forms.py:46
 #: mmt_map/forms.py:60
@@ -37,7 +37,7 @@ msgstr "Punkte"
 
 #: mmt_map/forms.py:50
 msgid "Polygon"
-msgstr "Polygon"
+msgstr ""
 
 #: mmt_map/forms.py:64
 msgid "Line"
@@ -85,15 +85,15 @@ msgstr "Umstrittenes Datum"
 
 #: mmt_motm/models.py:140
 msgid "Alte Heimat"
-msgstr "Alte Heimat"
+msgstr ""
 
 #: mmt_motm/models.py:141
 msgid "Auswanderung"
-msgstr "Auswanderung"
+msgstr ""
 
 #: mmt_motm/models.py:142
 msgid "Neue Heimat"
-msgstr "Neue Heimat"
+msgstr ""
 
 #: mmt_motm/models.py:143
 msgid "Reise zurück"
@@ -115,6 +115,14 @@ msgstr "Karte"
 msgid "Concepts"
 msgstr "Konzepte"
 
+#: templates/mmt_motm/source_category_heatmap.html:7
+msgid "All concepts"
+msgstr "Alle Konzepte"
+
+#: templates/mmt_motm/source_category_heatmap.html:34
+msgid "Concept details"
+msgstr "Konzeptdetails"
+
 #: templates/mmt_map/base.html:102 templates/mmt_map/base.html:118
 msgid "Word Cloud"
 msgstr "Wortwolke"
@@ -124,11 +132,59 @@ msgstr "Wortwolke"
 msgid "Taxonomy"
 msgstr "Taxonomie"
 
+msgid "Correlations"
+msgstr "Korrelationen"
+
+msgid "Concept correlations"
+msgstr "Konzept-Korrelationen"
+
+msgid "Correlation groups"
+msgstr "Korrelationsgruppen"
+
+msgid "Each row is a set of concepts assigned together on at least one citation. Larger sets come first."
+msgstr "Jede Zeile ist eine Menge von Konzepten, die gemeinsam auf mindestens einem Zitat vergeben sind. Größere Mengen stehen zuerst."
+
+msgid "Size"
+msgstr "Größe"
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr "Zwei Konzepte sind verbunden, wenn sie im selben Zitat vergeben sind. Die Dicke einer Verbindung entspricht der Anzahl gemeinsamer Zitate."
+
+msgid "Minimum shared citations"
+msgstr "Mindestanzahl gemeinsamer Zitate"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "concepts"
+msgstr "Konzepte"
+
+msgid "links"
+msgstr "Verbindungen"
+
+msgid "No correlations found."
+msgstr "Keine Korrelationen gefunden."
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
 msgid "People"
 msgstr "Personen"
+
+msgid "Persons"
+msgstr "Personen"
+
+msgid "Individuals"
+msgstr "Einzelpersonen"
+
+msgid "Person Taxonomy"
+msgstr "Personen-Taxonomie"
+
+msgid "Select an entry to show its people on the map."
+msgstr "Einen Eintrag auswählen, um seine Personen auf der Karte anzuzeigen."
+
+msgid "Person profile"
+msgstr "Personenprofil"
 
 #: templates/mmt_map/base.html:116 templates/mmt_motm/location_list.html:6
 #: templates/mmt_motm/text_only.html:37
@@ -143,6 +199,14 @@ msgstr "Orte"
 msgid "Events"
 msgstr "Ereignisse"
 
+#: templates/mmt_motm/location_detail.html:103
+msgid "Citations"
+msgstr "Zitate"
+
+#: templates/mmt_motm/location_detail.html:134
+msgid "No citations found."
+msgstr "Keine Zitate gefunden."
+
 #: templates/mmt_map/base.html:133 templates/mmt_map/base.html:146
 msgid "List"
 msgstr "Liste"
@@ -150,7 +214,7 @@ msgstr "Liste"
 #: templates/mmt_map/base.html:134 templates/mmt_map/base.html:147
 #: templates/mmt_motm/text_only.html:82
 msgid "Heatmap"
-msgstr "Heatmap"
+msgstr ""
 
 #: templates/mmt_map/base.html:134 templates/mmt_motm/event_list.html:6
 #: templates/mmt_motm/text_only.html:23
@@ -229,7 +293,7 @@ msgstr "Ortsverzeichnis"
 #: templates/mmt_map/index.html:18 templates/mmt_motm/event_list.html:14
 #: templates/mmt_motm/text_only.html:30
 msgid "Life Journey"
-msgstr "Lebenslauf"
+msgstr "Lebensweg"
 
 #: templates/mmt_motm/_breadcrumb.html:13
 msgid "breadcrumb"
@@ -288,7 +352,7 @@ msgstr "Zurück"
 
 #: templates/mmt_motm/event_detail.html:11
 msgid "Details"
-msgstr "Details"
+msgstr ""
 
 #: templates/mmt_motm/event_detail.html:15
 msgid "Life Journey:"
@@ -423,7 +487,7 @@ msgstr "Zitate"
 
 #: templates/mmt_motm/extraction_list.html:12
 msgid "Person"
-msgstr "Person"
+msgstr ""
 
 #: templates/mmt_motm/extraction_list.html:13
 #: templates/mmt_motm/interview_detail.html:57
@@ -433,10 +497,6 @@ msgstr "Konzept"
 #: templates/mmt_motm/extraction_list.html:16
 msgid "Language"
 msgstr "Sprache"
-
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr "Keine Extraktionen gefunden."
 
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
@@ -515,7 +575,7 @@ msgstr "Adresse:"
 
 #: templates/mmt_motm/location_detail.html:27
 msgid "Wikidata:"
-msgstr "Wikidata:"
+msgstr ""
 
 #: templates/mmt_motm/location_detail.html:33
 msgid "GeoNames:"
@@ -576,7 +636,7 @@ msgstr "Geboren:"
 #: templates/mmt_motm/person_detail.html:32
 #: templates/mmt_motm/person_detail.html:47
 msgid "in"
-msgstr "in"
+msgstr ""
 
 #: templates/mmt_motm/person_detail.html:39
 msgid "Died:"
@@ -604,7 +664,7 @@ msgstr "von"
 
 #: templates/mmt_motm/person_detail.html:144
 msgid "Sources conducted"
-msgstr "Durchgeführte Quellen"
+msgstr "Ausgewertete Quellen"
 
 #: templates/mmt_motm/person_detail.html:150
 msgid "with"
@@ -685,10 +745,6 @@ msgstr "Hierarchie"
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
 msgstr "Aufgezeichnet"
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
-msgstr "Extraktionen"
 
 #: templates/mmt_motm/text_only.html:89
 msgid "Map-based pages"
