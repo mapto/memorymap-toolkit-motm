@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: motm\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-08-28 11:01+0000\n"
-"PO-Revision-Date: 2026-10-22 13:23\n"
+"PO-Revision-Date: 2026-12-26 09:30\n"
 "Last-Translator: \n"
 "Language-Team: English\n"
 "Language: en_US\n"
@@ -115,6 +115,14 @@ msgstr ""
 msgid "Concepts"
 msgstr ""
 
+#: templates/mmt_motm/source_category_heatmap.html:7
+msgid "All concepts"
+msgstr ""
+
+#: templates/mmt_motm/source_category_heatmap.html:34
+msgid "Concept details"
+msgstr ""
+
 #: templates/mmt_map/base.html:102 templates/mmt_map/base.html:118
 msgid "Word Cloud"
 msgstr ""
@@ -124,10 +132,58 @@ msgstr ""
 msgid "Taxonomy"
 msgstr ""
 
+msgid "Correlations"
+msgstr ""
+
+msgid "Concept correlations"
+msgstr ""
+
+msgid "Correlation groups"
+msgstr ""
+
+msgid "Each row is a set of concepts assigned together on at least one citation. Larger sets come first."
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Two concepts are linked when they are tagged on the same citation. The thickness of a link is the number of shared citations."
+msgstr ""
+
+msgid "Minimum shared citations"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "concepts"
+msgstr ""
+
+msgid "links"
+msgstr ""
+
+msgid "No correlations found."
+msgstr ""
+
 #: templates/mmt_map/base.html:107 templates/mmt_map/base.html:296
 #: templates/mmt_motm/concept_detail.html:12
 #: templates/mmt_motm/person_list.html:6 templates/mmt_motm/text_only.html:16
 msgid "People"
+msgstr ""
+
+msgid "Persons"
+msgstr ""
+
+msgid "Individuals"
+msgstr ""
+
+msgid "Person Taxonomy"
+msgstr ""
+
+msgid "Select an entry to show its people on the map."
+msgstr ""
+
+msgid "Person profile"
 msgstr ""
 
 #: templates/mmt_map/base.html:116 templates/mmt_motm/location_list.html:6
@@ -141,6 +197,14 @@ msgstr ""
 #: templates/mmt_motm/person_detail.html:65
 #: templates/mmt_motm/text_only.html:23
 msgid "Events"
+msgstr ""
+
+#: templates/mmt_motm/location_detail.html:103
+msgid "Citations"
+msgstr ""
+
+#: templates/mmt_motm/location_detail.html:134
+msgid "No citations found."
 msgstr ""
 
 #: templates/mmt_map/base.html:133 templates/mmt_map/base.html:146
@@ -434,10 +498,6 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: templates/mmt_motm/extraction_list.html:49
-msgid "No extractions found."
-msgstr ""
-
 #: templates/mmt_motm/interview_detail.html:7
 #, python-format
 msgid "Source %(archive_id)s"
@@ -684,10 +744,6 @@ msgstr ""
 
 #: templates/mmt_motm/text_only.html:69
 msgid "Recorded"
-msgstr ""
-
-#: templates/mmt_motm/text_only.html:76
-msgid "Extractions"
 msgstr ""
 
 #: templates/mmt_motm/text_only.html:89
