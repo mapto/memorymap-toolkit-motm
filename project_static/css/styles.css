@@ -125,22 +125,38 @@ blockquote {
 	background-color: #e8e5d1;
 }
 
+:root {
+	/* Muted text with at least 4.5:1 contrast on light backgrounds (WCAG AA). */
+	--mmt-muted-text: #6b6b6b;
+}
+
+/* Section labels rendered as headings but styled as muted captions. */
+.section-label {
+	color: var(--mmt-muted-text);
+}
+
+/* Bootstrap's navbar link colour and the global link colour are too light for WCAG AA. */
+.navbar-light .navbar-nav .nav-link,
+.navbar .nav-link {
+	color: #595959;
+}
+
 
 a {
-	color: #747474;
+	color: var(--mmt-muted-text);
 }
 
 
 a:link {
-	color: #747474;
+	color: var(--mmt-muted-text);
 }
 
 a:visited {
-	color: #747474;
+	color: var(--mmt-muted-text);
 }
 
 a:focus {
-	color: #747474;
+	color: var(--mmt-muted-text);
 }
 
 a:hover {

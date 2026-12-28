@@ -1,15 +1,16 @@
 /**
  * Category icon → color mapping for map rendering.
- * Lifecycle colors must match Event.LIFECYCLE_CONFIG in mmt_motm/models.py.
+ * Lifecycle colors come from the server (Event.LIFECYCLE_ICON_COLORS in
+ * mmt_motm/models.py, rendered as #mmt-lifecycle-colors by _category_colors.html).
  * Concept category colors are used for location dot styling.
  */
-var MMT_CATEGORY_COLORS = {
-    // Lifecycle stage icons (source: Event.LIFECYCLE_CONFIG in mmt_motm/models.py)
-    'fa-baby-carriage': '#3498db',
-    'fa-person-walking': '#e74c3c',
-    'fa-house-flag': '#2ecc71',
-    'fa-route': '#9b59b6',
-    'fa-flag': '#95a5a6',
+function mmtReadLifecycleColors() {
+    var el = document.getElementById('mmt-lifecycle-colors');
+    return el ? JSON.parse(el.textContent) : {};
+}
+
+// Concept icons are merged last, so they win on shared icons (e.g. fa-route).
+var MMT_CATEGORY_COLORS = Object.assign({}, mmtReadLifecycleColors(), {
     // Concept category icons (used by location dots)
     'fa-map-marker-alt': '#504cf1',
     'fa-university': '#3cee42',
@@ -21,7 +22,7 @@ var MMT_CATEGORY_COLORS = {
     'fa-palette': '#a1a8ac',
     'fa-box-open': '#aa4098',
     'fa-sitemap': '#94b63d'
-};
+});
 
 var MMT_DEFAULT_COLOR = '#888888';
 

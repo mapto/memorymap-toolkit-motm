@@ -64,4 +64,24 @@
         outline: 2px solid #3b82f6;
         outline-offset: 2px;
     }
+    .file-tree .tree-truncate {
+        display: inline-block;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        vertical-align: bottom;
+    }
+    .file-tree .taxonomy-item {
+        display: flex;
+        align-items: flex-start;
+    }
+    .file-tree .taxonomy-item > details.taxonomy-branch {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+    .file-tree .taxonomy-item > a.tree-open {
+        flex-shrink: 0;
+        padding: 0 0.5em;
+        text-decoration: none;
+    }
 </style>

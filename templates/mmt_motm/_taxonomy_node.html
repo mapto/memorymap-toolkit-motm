@@ -1,14 +1,12 @@
 {% load i18n %}
 {% if node.taxonomy_children or node.taxonomy_personae_root or node.location_points and not node.location_link or node.location_points|length > 1 %}
-<li class="tree-item">
+<li class="tree-item taxonomy-item">
     <details class="taxonomy-branch">
         <summary>
-            <span class="tree-label">
-                <a href="{% url 'concept_detail' node.pk %}">
-                    {% if node.icon %}<i class="fas {{ node.icon }}" aria-hidden="true"></i> {% endif %}
-                    {% if node.location_link %}<i class="fas fa-map-pin" aria-hidden="true"></i> {% endif %}
-                    {{ node.label }}
-                </a>
+            <span class="tree-label tree-truncate" title="{{ node.label }}">
+                {% if node.icon %}<i class="fas {{ node.icon }}" aria-hidden="true"></i> {% endif %}
+                {% if node.location_link %}<i class="fas fa-map-pin" aria-hidden="true"></i> {% endif %}
+                {{ node.label }}
             </span>
         </summary>
         <ul class="tree-list">
@@ -41,14 +39,15 @@
             {% endfor %}
         </ul>
     </details>
+    <a class="tree-open" href="{% url 'concept_detail' node.pk %}" aria-label="{{ node.label }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
 </li>
 {% else %}
 <li class="tree-item">
     <span class="tree-label">
         {% if node.taxonomy_people %}
-        <a href="{% url 'person_detail' node.taxonomy_people.0.pk %}">
+        <a class="tree-truncate" title="{{ node.label }}" href="{% url 'person_detail' node.taxonomy_people.0.pk %}">
         {% else %}
-        <a href="{% url 'concept_detail' node.pk %}">
+        <a class="tree-truncate" title="{{ node.label }}" href="{% url 'concept_detail' node.pk %}">
         {% endif %}
             {% if node.icon %}<i class="fas {{ node.icon }}" aria-hidden="true"></i> {% endif %}
             {% if node.location_link %}<i class="fas fa-map-pin" aria-hidden="true"></i> {% endif %}

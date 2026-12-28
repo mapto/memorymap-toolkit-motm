@@ -8,7 +8,7 @@
     <div class="row align-items-stretch" style="text-align: left;">
         <!-- Left column: primary data -->
         <div class="col-md-7 pr-md-4 d-flex flex-column">
-            <h6 class="mb-2" style="color: #9f9f9f;">&nbsp;</h6>
+            <div class="section-label mb-2" aria-hidden="true">&nbsp;</div>
             <div class="dash-section dash-primary flex-grow-1 d-flex flex-column">
                 <a href="{% url 'person_list' %}" class="dash-row">
                     <span class="dash-inner"><span class="dash-count">{{ persons }}</span>
@@ -43,7 +43,7 @@
 
         <!-- Right column: secondary groups -->
         <div class="col-md-5 pl-md-4">
-            <h6 class="mb-2" style="color: #9f9f9f; padding-left: 1.5rem;">{% trans "Concepts" %} & {% trans "Taxonomy" %}</h6>
+            <h2 class="h6 section-label mb-2" style="padding-left: 1.5rem;">{% trans "Concepts" %} & {% trans "Taxonomy" %}</h2>
             <div class="dash-section mb-3">
                 <div class="dash-span-group">
                     <span class="dash-count-span">{{ concepts }}</span>
@@ -60,7 +60,7 @@
                 </div>
             </div>
 
-            <h6 class="mb-2" style="color: #9f9f9f; padding-left: 1.5rem;">{% trans "Sources" %} & {% trans "Quotes" %}</h6>
+            <h2 class="h6 section-label mb-2" style="padding-left: 1.5rem;">{% trans "Sources" %} & {% trans "Quotes" %}</h2>
             <div class="dash-section mb-3">
                 <a href="{% url 'interview_list' %}" class="dash-row">
                     <span class="dash-inner"><span class="dash-count">{{ interviews }}</span>
@@ -85,9 +85,9 @@
                 </a>
             </div>
 
-            <h6 class="mb-2" style="color: #9f9f9f; padding-left: 1.5rem;">
+            <h2 class="h6 section-label mb-2" style="padding-left: 1.5rem;">
                 <i class="fas fa-map"></i> {% trans "Map-based pages" %}
-            </h6>
+            </h2>
             <div class="dash-section">
                 <a href="{% url 'index' %}" class="dash-row">
                     <span class="dash-inner"><span class="dash-count"><i class="fas fa-globe"></i></span>
@@ -158,7 +158,7 @@
     text-align: center;
     font-size: 1.5rem;
     font-weight: 300;
-    color: #747474;
+    color: var(--mmt-muted-text);
     flex-shrink: 0;
     margin-right: 0.5rem;
 }
@@ -172,7 +172,7 @@
     text-align: left;
 }
 .dash-label small {
-    color: #9f9f9f;
+    color: var(--mmt-muted-text);
 }
 .dash-span-group {
     display: flex;
@@ -185,7 +185,7 @@
     justify-content: center;
     font-size: 1.5rem;
     font-weight: 300;
-    color: #747474;
+    color: var(--mmt-muted-text);
     flex-shrink: 0;
     margin-left: 1.5rem;
     margin-right: 0.5rem;
@@ -218,7 +218,7 @@
     text-decoration: none !important;
 }
 .dash-span-row small {
-    color: #9f9f9f;
+    color: var(--mmt-muted-text);
 }
 </style>
 {% endblock %}

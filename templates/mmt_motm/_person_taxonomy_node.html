@@ -1,14 +1,10 @@
 {% load i18n %}
 {% if node.taxonomy_children or node.taxonomy_personae_root %}
-<li class="tree-item">
+<li class="tree-item taxonomy-item">
     <details class="taxonomy-branch">
         <summary>
-            <span class="tree-label">
-                {% if node.person_total %}
-                <a href="{% url 'index' %}?personae={{ node.pk }}">{{ node.label }}</a>
-                {% else %}
+            <span class="tree-label tree-truncate" title="{{ node.label }}">
                 {{ node.label }}
-                {% endif %}
             </span>
         </summary>
         <ul class="tree-list">
@@ -24,14 +20,17 @@
             {% endfor %}
         </ul>
     </details>
+    {% if node.person_total %}
+    <a class="tree-open" href="{% url 'index' %}?personae={{ node.pk }}" aria-label="{{ node.label }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+    {% endif %}
 </li>
 {% else %}
 <li class="tree-item">
     <span class="tree-label">
         {% if node.person_total %}
-        <a href="{% url 'index' %}?personae={{ node.pk }}">{{ node.label }}</a>
+        <a class="tree-truncate" title="{{ node.label }}" href="{% url 'index' %}?personae={{ node.pk }}">{{ node.label }}</a>
         {% else %}
-        {{ node.label }}
+        <span class="tree-truncate" title="{{ node.label }}">{{ node.label }}</span>
         {% endif %}
         {% for person in node.taxonomy_people %}
         <a class="taxonomy-person-detail-link" href="{% url 'person_detail' person.pk %}" title="{% trans 'Person profile' %}"><i class="fas fa-user" aria-hidden="true"></i></a>

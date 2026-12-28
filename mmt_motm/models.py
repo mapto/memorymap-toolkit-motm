@@ -144,23 +144,23 @@ class LocationPoint(TranslatableModel):
 
 # This class contains all the various Events from a person life that are registered
 class Event(TranslatableModel):
-    # Single source of truth for lifecycle stages.
-    # Keep project_static/js/mmtCategoryColors.js in sync when changing colors.
+    # Single source of truth for lifecycle stages. Colors reach the map JS
+    # through LIFECYCLE_ICON_COLORS (see templates/mmt_map/_category_colors.html).
     LIFECYCLE_CONFIG = {
         "alte_heimat": {
             "label": _("Alte Heimat"),
             "icon": "fa-baby-carriage",
-            "color": "#3498db",
+            "color": "#207ab7",
         },  # or fa-monument
         "auswanderung": {
             "label": _("Auswanderung"),
             "icon": "fa-person-walking",
-            "color": "#e74c3c",
+            "color": "#df2e1b",
         },  # or fa-ship
         "neue_heimat": {
             "label": _("Neue Heimat"),
             "icon": "fa-house-flag",
-            "color": "#2ecc71",
+            "color": "#1e854a",
         },
         "reise_zurueck": {
             "label": _("Reise zurück"),
@@ -170,12 +170,13 @@ class Event(TranslatableModel):
         "altro": {
             "label": _("Altro"),
             "icon": "fa-flag",
-            "color": "#95a5a6",
+            "color": "#667879",
         },  # fa-ellipsis-h
     }
 
     LIFECYCLE_CHOICES = [(k, v["label"]) for k, v in LIFECYCLE_CONFIG.items()]
     LIFECYCLE_ICONS = {k: v["icon"] for k, v in LIFECYCLE_CONFIG.items()}
+    LIFECYCLE_ICON_COLORS = {v["icon"]: v["color"] for v in LIFECYCLE_CONFIG.values()}
     LIFECYCLE_DEFAULT = "altro"
 
     @classmethod

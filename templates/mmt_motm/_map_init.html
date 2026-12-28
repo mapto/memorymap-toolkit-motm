@@ -1,5 +1,4 @@
-{% load static %}
-<script src="{% static 'js/mmtCategoryColors.js' %}"></script>
+{% include "mmt_map/_category_colors.html" %}
 <script>
 mapboxgl.accessToken = '{{ config.MAPBOX_KEY }}';
 var MMT_MAP_STYLE = '{{ config_base_map_style_url }}' || 'https://demotiles.maplibre.org/style.json';

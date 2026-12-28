@@ -20,4 +20,5 @@ def site_settings(request):
         "config": config,
         "config_base_map_style_url": config_dict["BASE_MAP_STYLE_URL"],
         "lifecycle_config": Event.LIFECYCLE_CONFIG,
+        "lifecycle_icon_colors": Event.LIFECYCLE_ICON_COLORS,
     }

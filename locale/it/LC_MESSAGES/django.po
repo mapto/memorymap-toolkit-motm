@@ -107,6 +107,14 @@ msgstr "Altro"
 msgid "Map"
 msgstr "Mappa"
 
+#: templates/mmt_map/index.html
+msgid "Year range start"
+msgstr "Anno iniziale"
+
+#: templates/mmt_map/index.html
+msgid "Year range end"
+msgstr "Anno finale"
+
 #: templates/mmt_map/base.html:100 templates/mmt_map/base.html:322
 #: templates/mmt_motm/concept_list.html:6
 #: templates/mmt_motm/event_detail.html:58
