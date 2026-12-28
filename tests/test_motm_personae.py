@@ -68,7 +68,7 @@ class PersonaeTaxonomyViewTests(TestCase):
             concept_response = self.client.get(reverse("concept_taxonomy"))
             people_response = self.client.get(person_list_url)
 
-        assert person_list_url == "/it/motm/persons/"
+        assert person_list_url == "/it/persons/"
         assert concept_response.status_code == 200
         assert people_response.status_code == 200
         tree_content = concept_response.content.decode()

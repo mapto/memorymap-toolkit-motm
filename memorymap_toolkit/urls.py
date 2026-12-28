@@ -14,19 +14,20 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.contrib import admin
-from django.urls import path, include, re_path
 from django.conf import settings
-from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
-from django.contrib.sitemaps.views import sitemap
+from django.conf.urls.static import static
+from django.contrib import admin
 from django.contrib.sitemaps import GenericSitemap
+from django.contrib.sitemaps.views import sitemap
+from django.urls import include, path, re_path
 from drf_spectacular.views import (
     SpectacularAPIView,
-    SpectacularSwaggerView,
     SpectacularRedocView,
+    SpectacularSwaggerView,
 )
-from mmt_map.models import Point, Polygon, Line
+
+from mmt_map.models import Line, Point, Polygon
 from mmt_map.urls import api_urlpatterns as mmt_map_api_urlpatterns
 
 point_dict = {"queryset": Point.objects.filter(published=True)}
@@ -43,14 +44,14 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
     path("api/", include("mmt_api.urls")),
-    path("motm/api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "motm/api/docs/",
+        "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
     path(
-        "motm/api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"
+        "api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"
     ),
     re_path(r"^ckeditor/", include("ckeditor_uploader.urls")),
     path(
@@ -71,7 +72,7 @@ urlpatterns = [
 # so menus and content can be localized via i18n and django-parler.
 urlpatterns += i18n_patterns(
     path("", include("mmt_map.urls")),
-    path("motm/", include("mmt_motm.urls")),
+    path("", include("mmt_motm.urls")),
     prefix_default_language=True,
 )
 

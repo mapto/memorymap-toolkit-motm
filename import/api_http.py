@@ -18,7 +18,7 @@ from typing import Any
 import requests
 from requests.exceptions import ConnectionError as ReqConnectionError
 
-BASE_URL = os.environ.get("MMT_API_URL", "http://localhost:8000/en/motm/api")
+BASE_URL = os.environ.get("MMT_API_URL", "http://localhost:8000/en/api")
 LOGIN_URL = os.environ.get("MMT_LOGIN_URL", "http://localhost:8000/admin/login/")
 
 SESSION = requests.Session()

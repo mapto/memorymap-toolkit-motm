@@ -23,14 +23,14 @@ class GlobalSearchTests(TestCase):
         event.save()
         event.persons.add(person)
 
-        response = self.client.get("/en/motm/search/?q=Ada")
+        response = self.client.get("/en/search/?q=Ada")
 
         assert response.status_code == 200
         person_result = response.json()["people"][0]
         assert person_result["event_ids"] == [event.pk]
         assert person_result["location_ids"] == [start.pk, end.pk]
 
-        response = self.client.get("/en/motm/search/?q=Journey")
+        response = self.client.get("/en/search/?q=Journey")
         event_result = response.json()["events"][0]
         assert event_result["id"] == event.pk
         assert event_result["location_ids"] == [start.pk, end.pk]

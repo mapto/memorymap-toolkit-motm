@@ -64,7 +64,7 @@ class PersonTaxonomyPageTests(PersonTaxonomyTestBase):
             taxonomy_url = reverse("person_taxonomy")
             response = self.client.get(list_url)
 
-        assert taxonomy_url == "/en/motm/persons/taxonomy/"
+        assert taxonomy_url == "/en/persons/taxonomy/"
         content = response.content.decode()
         assert 'id="personsDropdown"' in content
         assert f'href="{list_url}">Individuals</a>' in content

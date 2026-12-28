@@ -26,7 +26,7 @@ With the app running (for example `docker compose up`), run axe checks against
 the text-only overview page and the pages it links to:
 
     uv run python validate_webapp.py                                # default http://localhost:8000/it/text-only/
-    uv run python validate_webapp.py http://localhost:8000/it/motm/persons/
+    uv run python validate_webapp.py http://localhost:8000/it/persons/
 
 The script exits 0 with a skip message when the app is not reachable. It exits
 1 when axe reports violations. Add `--no-recursion` to check only the given page.

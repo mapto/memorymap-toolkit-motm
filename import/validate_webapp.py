@@ -28,7 +28,6 @@ DEFAULT_URL = "http://localhost:8000/it/text-only/"
 SKIPPED_PREFIXES = (
     "/admin/",
     "/api/",
-    "/motm/api/",
     "/i18n/",
     "/ckeditor/",
     "/__debug__/",

@@ -39,7 +39,7 @@ def test_api_get_follows_drf_pagination(monkeypatch):
     ]
     assert calls == [
         (
-            "http://localhost:8000/en/motm/api/persons/",
+            "http://localhost:8000/en/api/persons/",
             {"search": "Stern", "limit": 10000},
         ),
         ("http://test/api/persons/?page=2", None),
