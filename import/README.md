@@ -20,6 +20,17 @@ places, chronotopi values, and event locations) without changing anything:
 
 The exit status is 1 when at least one ERROR is reported.
 
+## Web app accessibility
+
+With the app running (for example `docker compose up`), run axe checks against
+the text-only overview page and the pages it links to:
+
+    uv run python validate_webapp.py                                # default http://localhost:8000/it/text-only/
+    uv run python validate_webapp.py http://localhost:8000/it/motm/persons/
+
+The script exits 0 with a skip message when the app is not reachable. It exits
+1 when axe reports violations. Add `--no-recursion` to check only the given page.
+
 Every source module in this folder stays within 500 lines (`max-module-lines`
 in `pyproject.toml`, enforced by `tests/test_module_size.py`). Test files are
 exempt.
