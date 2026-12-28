@@ -4,7 +4,8 @@
 {% block content %}
 <div class="container mt-4">
     <h1>{% trans "People" %}</h1>
-    <input type="text" id="person-search" class="form-control mb-3" placeholder="{% trans 'Search by name…' %}">
+    {% trans "Search by name…" as label %}
+    {% include "mmt_motm/_list_search.html" with input_id="person-search" label=label %}
     <p class="text-muted" aria-live="polite">
         <span id="person-count">{{ persons|length }}</span>
         {% trans "people" %}

@@ -1,0 +1,8 @@
+{
+  "name": "mmt-import-webapp-checks",
+  "private": true,
+  "description": "Node tooling for accessibility checks run by validate_webapp.py",
+  "devDependencies": {
+    "pa11y": "^10.0.0"
+  }
+}

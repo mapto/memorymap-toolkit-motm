@@ -12,3 +12,6 @@ uv run ruff check --fix .
 uv run ty check --fix
 
 uv run pytest --doctest-modules
+
+# Skips with exit 0 when the web app is not running.
+uv run python validate_webapp.py

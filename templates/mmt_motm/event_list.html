@@ -4,7 +4,8 @@
 {% block content %}
 <div class="container mt-4">
     <h1>{% trans "Timeline" %}</h1>
-    <input type="text" id="events-filter" class="form-control mb-2" placeholder="{% trans 'Filter events…' %}">
+    {% trans "Filter events…" as label %}
+    {% include "mmt_motm/_list_search.html" with input_id="events-filter" label=label spacing="mb-2" %}
     <p class="text-muted" aria-live="polite">
         <span id="event-count">{{ events|length }}</span>
         {% trans "events" %}

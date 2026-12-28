@@ -4,8 +4,8 @@
 {% block content %}
 <div class="container mt-4">
     <h1>{% trans "Quotes" %}</h1>
-    <input type="text" id="extraction-search" class="form-control mb-3"
-           placeholder="{% trans 'Search by quote, concept or person…' %}">
+    {% trans "Search by quote, concept or person…" as label %}
+    {% include "mmt_motm/_list_search.html" with input_id="extraction-search" label=label %}
     <p class="text-muted" aria-live="polite">
         <span id="extraction-count">{{ extractions|length }}</span>
         {% trans "citations" %}
