@@ -17,6 +17,13 @@
                         <small>{% trans "Searchable and browsable table" %}</small>
                     </span></span>
                 </a>
+                <a href="{% url 'person_taxonomy' %}" class="dash-row">
+                    <span class="dash-inner"><span class="dash-count"><i class="fas fa-sitemap"></i></span>
+                    <span class="dash-label">
+                        <strong>{% trans "People" %} {% trans "Taxonomy" %}</strong>
+                        <small>{% trans "Hierarchy" %}</small>
+                    </span></span>
+                </a>
                 <a href="{% url 'event_list' %}" class="dash-row">
                     <span class="dash-inner"><span class="dash-count">{{ events }}</span>
                     <span class="dash-label">
@@ -38,6 +45,13 @@
                         <small>{% trans "All places as a list" %}</small>
                     </span></span>
                 </a>
+                <a href="{% url 'location_taxonomy' %}" class="dash-row">
+                    <span class="dash-inner"><span class="dash-count"><i class="fas fa-sitemap"></i></span>
+                    <span class="dash-label">
+                        <strong>{% trans "Places" %} {% trans "Taxonomy" %}</strong>
+                        <small>{% trans "Hierarchy" %}</small>
+                    </span></span>
+                </a>
             </div>
         </div>
 
@@ -55,6 +69,14 @@
                         <a href="{% url 'concept_taxonomy' %}" class="dash-span-row">
                             <strong>{% trans "Taxonomy" %}</strong>
                             <small>{% trans "Hierarchy" %}</small>
+                        </a>
+                        <a href="{% url 'concept_correlations' %}" class="dash-span-row">
+                            <strong>{% trans "Correlations" %}</strong>
+                            <small>{% trans "Concepts" %}</small>
+                        </a>
+                        <a href="{% url 'concept_correlation_groups' %}" class="dash-span-row">
+                            <strong>{% trans "Correlation groups" %}</strong>
+                            <small>{% trans "Concepts" %}</small>
                         </a>
                     </div>
                 </div>
